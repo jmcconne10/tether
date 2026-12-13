@@ -16,6 +16,8 @@ as equally important as Claude Code, not as an afterthought.
   The next step is milestone M1 from that doc. No app code has been written yet.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
+- End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
+  rather than staying in the chat.
 
 ## Reference projects and licensing (strict)
 

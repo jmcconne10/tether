@@ -756,8 +756,8 @@ Each milestone is reviewed before the next begins. Every one ends with something
 
 | # | Question | Decision | Consequences |
 |---|---|---|---|
-| 1 | Minimum macOS | **macOS 26** ([ADR 0001](adr/0001-macos-26-minimum.md)) | Newest SwiftUI/AppKit APIs and the Liquid Glass look with no availability checks. The audience is limited to Macs already on macOS 26. |
-| 2 | Hook install behavior | **Auto-install with notice** ([ADR 0002](adr/0002-auto-install-hooks-with-notice.md)) | Install on first launch for detected agents, then show what changed and offer **Undo**. If the user undoes or uninstalls, never auto-reinstall. All file-safety rules still apply (refuse unparseable files, backup, atomic, prune only ours). |
+| 1 | Minimum macOS | **macOS 26** | Newest SwiftUI/AppKit APIs and the Liquid Glass look with no availability checks. The audience is limited to Macs already on macOS 26. |
+| 2 | Hook install behavior | **Auto-install with notice** | Install on first launch for detected agents, then show what changed and offer **Undo**. If the user undoes or uninstalls, never auto-reinstall. All file-safety rules still apply (refuse unparseable files, backup, atomic, prune only ours). |
 | 3 | Antigravity approval waits | **Inferred signal on by default** ([ADR 0003](adr/0003-infer-antigravity-approval-waits.md)) | Ships in M5 using the heuristic measured in M4 (`PreToolUse` without `PostToolUse` after a threshold). Marked `confidence: "inferred"`, labeled as a guess in the UI, and can be turned off in settings. |
 | 4 | Apple Developer account | **Already enrolled** | M10 uses full Developer ID signing, notarization, Sparkle and a Homebrew cask. Signing can be set up early so local builds behave like release builds (e.g. notification permission). |
 | 5 | Bundle ID | **`io.github.jmcconne10.tether`** ([ADR 0004](adr/0004-bundle-id-and-support-folder.md)) | Helper: `io.github.jmcconne10.tether.hook`. Support folder: `~/Library/Application Support/Tether/`. Permanent after the first release. |
