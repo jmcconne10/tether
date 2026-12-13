@@ -1,0 +1,131 @@
+# M1: Menu bar heartbeat (plan)
+
+- **Date:** 2026-12-13
+- **Branch:** `m1-menu-bar-heartbeat` (off `main`)
+- **Source:** `docs/research.md` §8 (M1 row and "M1 in detail"), §9 decisions, ADR 0004
+- **Status:** Proposed, waiting for review
+
+## Goal
+
+A menu-bar-only Tether app listens on `~/Library/Application Support/Tether/tether.sock`. Two hand-added
+Claude Code hooks (`UserPromptSubmit`, `Stop`) pipe their JSON into the socket with macOS's built-in `nc -U`.
+The menu bar icon switches between **idle**, **working** and **done**.
+
+**Done when** (from §8): typing a prompt in Claude Code turns the icon to *working*. When Claude finishes it
+turns to *done*. Quitting Tether doesn't disturb Claude (no errors, no noticeable delay).
+
+**Out of scope:** installer, `tether-hook` helper, notch, persistence, multiple sessions, the `TetherEvent`
+protocol (M2), and Antigravity (M4 and M5).
+
+## Pre-check already done
+
+macOS `nc` exits about 20 ms after stdin reaches EOF when talking to a Unix socket, so it doesn't keep the
+connection open. If the socket is missing it fails at once, and `2>/dev/null; exit 0` hides the error.
+The §8 hook command is safe as written.
+
+## Key decisions in this plan
+
+1. **BSD sockets plus `DispatchSource`, not Network.framework.** CLAUDE.md requires checking the peer's
+   UID on accept. That needs the raw file descriptor (`getpeereid()`), and `NWConnection` has no public way
+   to give us one. The BSD version is about 120 lines, and every step maps to a well-documented POSIX call.
+2. **Socket permissions.** Create the directory with mode `0700` (and tighten it if it already exists),
+   then `bind()` and `chmod(0600)` the socket. The short gap between bind and chmod is harmless because nobody
+   else can get into a `0700` directory. We don't use `umask`, because it applies to the whole process and
+   would race with other threads.
+3. **Stale socket and a second instance.** At startup, if the socket file exists, try to `connect()` to it.
+   If that works, another Tether is already running (for example a Release build alongside a Debug run
+   from Xcode). Don't take over its socket: log it and show "Another Tether is running" in the menu. If the
+   connect fails, the file is stale, so delete it and bind. On quit, close the socket and delete the file.
+4. **Reading safely.** Accept one connection at a time on a private serial queue. Read until EOF with a
+   1 MiB cap and a 2 s receive timeout (`SO_RCVTIMEO`), so a misbehaving client can't hold the listener.
+   That's enough for M1. M9 (blocking permission replies) will need concurrent connections.
+5. **Status rules.** `UserPromptSubmit` → `working`. `Stop` → `done`. Unknown events are ignored, and so is
+   anything that isn't valid JSON (logged at debug level). `done` stays until the next prompt or until you
+   choose **Mark as seen** in the menu, which sets it back to `idle`.
+6. **Lifecycle.** A small `AppDelegate`, bridged in with `@NSApplicationDelegateAdaptor`, starts the
+   listener in `applicationDidFinishLaunching` and cleans up in `applicationWillTerminate`. It doesn't start
+   the listener when the app is launched as a test host, so running tests never takes over your real socket.
+7. **Privacy.** We log only the event name. The payload, which includes your prompt for
+   `UserPromptSubmit`, is never logged above debug level, and then with `privacy: .private`.
+
+## Files
+
+```
+Tether/                         ← created by the Xcode wizard (step 1)
+  Tether.xcodeproj
+  Tether/
+    TetherApp.swift             @main App + MenuBarExtra scene
+    AppDelegate.swift           starts/stops the listener
+    AppState.swift              @Observable @MainActor; Status enum; apply(_:)
+    HookMessage.swift           Decodable { hookEventName }
+    SocketListener.swift        BSD socket, perms, peer UID, accept/read loop
+    SupportPaths.swift          ~/Library/Application Support/Tether paths (injectable)
+  TetherTests/
+    HookMessageTests.swift
+    AppStateTests.swift
+    SocketListenerTests.swift   real socket in a temp dir: perms, UID path, round trip, stale file
+README.md                       manual hook setup for M1
+.gitignore                      + xcuserdata/, DerivedData/, .DS_Store, *.xcuserstate
+```
+
+## Steps (one small commit each)
+
+1. **Create the Xcode project. You do this, following my checklist, because learning the wizard and build
+   settings is part of the milestone.** File ▸ New ▸ Project ▸ macOS ▸ App. Product Name `Tether`,
+   Organization Identifier `io.github.jmcconne10`, Interface SwiftUI, Language Swift, Testing System
+   **Swift Testing**, Storage None. Save into the repo root and **untick "Create Git repository"**. Then
+   in the target's build settings: macOS Deployment Target 26.0, Swift Language Version 6,
+   **App Sandbox = No**, "Application is agent (UIElement)" (`INFOPLIST_KEY_LSUIElement`) = YES, Signing
+   Team = your Developer team (automatic signing). I then verify everything with
+   `xcodebuild -showBuildSettings` and fix up `.gitignore`.
+2. **`HookMessage`, test first.** Decode `{"hook_event_name": "Stop", …}` with extra fields, a missing field
+   and invalid JSON. (Concept: `Codable`, `CodingKeys`, `JSONDecoder`.)
+3. **`AppState`, test first.** Status transitions, unknown events and Mark as seen. (Concepts:
+   `@Observable`, `@MainActor`, enums.)
+4. **`SocketListener`, test first** against a socket in a temp dir: directory `0700`, socket `0600`, a
+   message round trip, stale-file replacement, refusing to take over a live socket, and the 104-byte
+   `sun_path` length limit. (Concepts: calling C APIs from Swift and unsafe pointers, `DispatchSource`,
+   `Sendable` and why this class is `@unchecked Sendable` (all of its state is confined to one serial
+   queue), `getpeereid`.)
+5. **UI wiring.** `MenuBarExtra` with an SF Symbol per status (`circle` idle, `circle.dotted` working,
+   `checkmark.circle.fill` done), a status line, the time of the last event, Mark as seen, and Quit. The
+   `AppDelegate` bridge and the hop from the listener's queue to the main actor. (Concepts: the SwiftUI App
+   lifecycle, `Scene`, `LSUIElement`, the AppKit bridge.) Verified by hand.
+6. **README and manual hook setup.** You add the snippet below to `~/.claude/settings.json` yourself. It
+   currently has no `hooks` key, so nothing has to be merged. Claude Code reads hooks when a session starts,
+   so open a new `claude` session afterwards.
+   ```json
+   "hooks": {
+     "UserPromptSubmit": [{ "hooks": [{ "type": "command",
+       "command": "nc -U \"$HOME/Library/Application Support/Tether/tether.sock\" 2>/dev/null; exit 0" }] }],
+     "Stop": [{ "hooks": [{ "type": "command",
+       "command": "nc -U \"$HOME/Library/Application Support/Tether/tether.sock\" 2>/dev/null; exit 0" }] }]
+   }
+   ```
+7. **End-to-end check** (the "done when" list):
+   - With Tether running, a prompt sets *working* and finishing sets *done*.
+   - Quit Tether, run a prompt, and see no hook errors and no delay. Also time the hook command by hand when
+     the socket is missing, when it's stale, and when Tether is running.
+   - Run `claude -p "say hi"` (headless) and confirm it isn't slowed down.
+   - `ls -l` shows the directory is `drwx------` and the socket is `srw-------`.
+8. **`/milestone-wrap`:** fill in the CLAUDE.md Commands section (build, test, run), update the status, and
+   write the handoff for M2.
+
+**Commands (added to CLAUDE.md in step 8):**
+`xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platform=macOS' test`
+
+## Concepts you'll meet (each explained when it first comes up)
+
+Xcode projects, targets, schemes and build settings · the generated Info.plist and `LSUIElement` · App Sandbox
+vs. the hardened runtime vs. code signing · the SwiftUI `App`/`Scene` lifecycle and `MenuBarExtra` ·
+`@NSApplicationDelegateAdaptor` · `@Observable` · `@MainActor`, Swift 6 strict concurrency and `Sendable` ·
+`Codable` · calling POSIX socket APIs from Swift (`sockaddr_un`, `withUnsafe…` pointers) · `DispatchSource` ·
+`os.Logger` privacy levels · Swift Testing (`@Test`, `#expect`).
+
+## Risks and open points
+
+- **Test host.** Xcode runs unit tests inside the app. The listener stays off in that case (decision 6),
+  and listener tests always use their own temp path.
+- **Hooks fire for every Claude session.** That includes the one building Tether, so the icon will react
+  while we work. That's fine for M1 and makes a handy demo. Handling several sessions comes in M2.
+- **`nc` is a stopgap.** It sends no envelope or host info. M3 replaces it with `tether-hook`.
