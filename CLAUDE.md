@@ -1,0 +1,162 @@
+# Tether
+
+Open-source (MIT) macOS app that lives in the MacBook notch and alerts the user when an AI coding
+agent needs them: **waiting for input**, **asking for permission**, or **finished**. It supports
+Claude Code and Google Antigravity at launch. Antigravity support is what sets Tether apart, so treat it
+as equally important as Claude Code, not as an afterthought.
+
+## How to work in this repo
+
+- **This is a learning project.** The owner knows software and infrastructure well but is new to Swift
+  and macOS development. When you introduce a Swift or Apple concept (actors, `@Observable`, `NSPanel`,
+  entitlements, run loops, codesigning and so on), explain it briefly in your reply. Prefer small, readable
+  changes over clever ones. Never drop in large blocks of code without explaining how they work.
+- **Work in phases and milestones, and stop at each boundary for review.** Don't start the next milestone
+  without approval. Status: Phase 1 (research) is complete and waiting for review; see `docs/research.md`.
+  The next step is milestone M1 from that doc. No app code has been written yet.
+- Prove each capability end to end, as small as possible, before building on it.
+- Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
+
+## Reference projects and licensing (strict)
+
+`reference/` is gitignored and holds two projects to learn from:
+
+| Project | License | What we may do |
+|---|---|---|
+| `reference/notchi` | **GPL-3.0** | Read it and learn ideas only. **Never copy or closely paraphrase its code.** Doing so would force Tether under the GPL. |
+| `reference/claude-island` | **Apache-2.0** (© 2025 Farouq Aldori) | Copying is allowed. Copied or adapted files must keep the Apache header and copyright line and carry a "modified by Tether" notice, and `THIRD_PARTY_NOTICES.md` must list them along with the Apache license text. |
+
+When in doubt, write it fresh. Don't copy assets, names, or branding from either project.
+
+## Architecture decisions
+
+### 1. Hooks go through a bundled helper over a Unix socket
+```
+agent (Claude Code / Antigravity)
+  └─ runs hook command ─▶ tether-hook (small signed Swift CLI inside Tether.app)
+                             └─ Unix socket ─▶ Tether.app (listener → adapter → session store → UI)
+```
+- **Socket:** `~/Library/Application Support/Tether/tether.sock`. The directory is `0700` and the socket is
+  `0600`. Check the peer's UID on accept. Never put the socket in `/tmp`.
+- **Use a helper binary, not Python or bash.** Stock macOS may not have a working `python3`: the stub
+  prompts the user to install developer tools. Both reference projects depend on Python, which is a pitfall to avoid.
+- **The helper is a dumb pipe.** It reads the agent's stdin JSON, wraps it in an envelope
+  (`agent`, `received_at`, host process info) and sends it. For blocking requests it waits for a reply and
+  prints it to stdout. All agent-specific logic lives in the app's adapters, so behavior can change with an
+  app update without touching hooks the user has already installed.
+- Claude Code also supports `type: "http"` hooks. We don't use them because Antigravity only supports
+  `command` hooks and one transport for every agent is simpler.
+
+### 2. Fail open, always
+Tether must never break or stall an agent.
+- The hook command does nothing when the helper is missing (for example, the app was deleted):
+  `f="…/tether-hook"; [ -x "$f" ] || exit 0; exec "$f" <agent>`.
+- If the socket is missing or the app isn't running, exit 0 at once with no output.
+- Blocking waits (permission prompts) get a timeout shorter than the agent's own hook timeout. On timeout,
+  exit 0 with no decision so the agent's native prompt takes over.
+- Never block an agent running in headless or print mode (`claude -p`).
+
+### 3. One normalized event protocol, with an adapter per agent
+Each agent has an adapter (`ClaudeCodeAdapter`, `AntigravityAdapter`) that turns raw hook payloads into a
+`TetherEvent` (protocol `v: 1`). The adapter also translates Tether's decisions back into the agent's
+output format. Adding an agent means adding an adapter and an installer, with no changes to core code.
+- Session key: `"<agent>:<native session id>"`. For Claude Code that's `session_id`. For Antigravity it's
+  `conversationId`, with `rootConversationId` linking subagents to their parent.
+- Event kinds: `session.started`, `turn.started`, `tool.started`, `tool.finished`,
+  `attention.permission`, `attention.input`, `turn.finished`, `turn.interrupted`, `turn.failed`,
+  `session.ended`.
+- Keep the raw payload on the event (`raw`) for debugging, and test with recorded payload fixtures.
+- The full JSON Schema and the per-agent mapping tables are in `docs/research.md` §7. They move to
+  `docs/protocol.md`, which then becomes the source of truth, when the protocol is implemented (M2).
+
+### 4. Session state is derived in the app
+States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but not yet seen), `ended`.
+- The notch alerts on `needsPermission`, `needsInput` and `finished`. Seeing or dismissing a finished session clears its alert.
+- Cleanup: drop the session on `session.ended`, when its process dies (`kill(pid, 0)`, where `EPERM`
+  means it's still alive) or after it has been idle for a set time. Antigravity has no session-end hook, so it relies on the idle timeout.
+
+### 5. Agent facts (verified Dec 2026, re-verify when upgrading)
+**Claude Code** (hooks live in `~/.claude/settings.json`; respect `CLAUDE_CONFIG_DIR`):
+- Signals we use: `UserPromptSubmit`/`PreToolUse` → working. `PermissionRequest` → needs permission,
+  which blocks and can be answered with `hookSpecificOutput.decision.behavior` `allow`/`deny`. Its input has
+  **no `tool_use_id`**, so match replies to the connection, not to a tool id. `Notification`
+  (`idle_prompt`, `agent_needs_input`, …) → needs input. `Stop` → finished. `StopFailure` → failed.
+  `Interrupt` → interrupted. `SessionEnd` → ended.
+- Older Claude Code versions reject unknown hook event names, so gate newer events on `claude --version`.
+
+**Antigravity** (one global file `~/.gemini/config/hooks.json` shared by the App, the IDE and the `agy` CLI; workspace
+files live at `.agents/hooks.json`):
+- Events: `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`.
+  Payload fields are camelCase. Only `command` hooks are supported, with a default timeout of 30 s.
+- `Stop` with `fullyIdle: true` → finished. `terminationReason: "USER_CANCELED"` → interrupted.
+  `"ERROR"` → failed.
+- `PreToolUse` with `toolCall.name == "ask_question"` → needs input.
+- **No hook fires when the agent is waiting for approval.** Tether infers it with a heuristic that is
+  **on by default** (decided): a `PreToolUse` with no matching `PostToolUse` after a threshold. The M4 spike
+  sets the threshold from real timings. The inferred event carries `attention.confidence: "inferred"`, the UI
+  labels it as a guess ("probably waiting for approval"), and a setting turns it off.
+- Which product fired the hook (App, IDE or CLI) is visible from the `transcriptPath` prefix
+  (`~/.gemini/antigravity`, `antigravity-ide`, `antigravity-cli`).
+- Bundle IDs are `com.google.antigravity` and `com.google.antigravity-ide`. The URL schemes are
+  `antigravity://` and `antigravity-ide://`, but their routes are undocumented.
+- **Malformed `hooks.json` is rejected entirely**, which silently disables all of the user's hooks.
+  Tether manages one top-level named entry, `"tether"`, which keeps install and uninstall clean.
+- **Don't depend on undocumented internals:** the language-server port and CSRF token in
+  `~/.gemini/antigravity/daemon/hub_*.json` (stale files linger), `conversation_summaries.db`, or the
+  transcript format. Use them only for clearly labeled, optional experiments.
+
+### 6. Editing other tools' config files
+Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and future ones):
+- **Auto-install, with notice (decided).** On first launch, install hooks for each agent detected. Then show a
+  notice listing exactly what changed in which file, with an **Undo** button. Never install silently without
+  that notice. If the user undoes or uninstalls, record it and **never reinstall automatically** for that agent.
+  Re-installing is a manual action in settings.
+- If the existing file doesn't parse, **refuse and leave it untouched**. Never fall back to `{}` and overwrite the file.
+- Before the first change, back up the file to `~/Library/Application Support/Tether/backups/`.
+- Write atomically to the symlink's real target, which handles dotfile managers, and keep the file's permissions.
+- Identify Tether's entries by the helper's path. Add or remove only those entries and keep the user's
+  other hooks, even when they share a matcher entry. Re-running the installer must be idempotent.
+- Uninstall must be one click and must restore the file to exactly what it was apart from Tether's entries.
+- Every installer gets unit tests covering existing hooks, malformed files, symlinks and repeated installs.
+
+### 7. Notch window
+- A borderless, non-activating `NSPanel` at level `.mainMenu + 3` with `collectionBehavior`
+  `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]` and a clear background.
+  Use a fixed-size window and animate a clipped SwiftUI notch shape inside it.
+- Notch geometry comes from public APIs only: `safeAreaInsets.top`, `auxiliaryTopLeftArea`, and
+  `auxiliaryTopRightArea`. Don't use private `bezelPath` KVC, which notchi relies on.
+- Clicks outside the visible shape must pass through to the menu bar, so return `nil` from `hitTest`
+  outside the active rect.
+- On screens without a notch, show a menu-bar-height pill at the top center. Let the user choose a display
+  and rebuild the window on `didChangeScreenParametersNotification`, debounced.
+- Make sure there's always a fallback. The menu bar icon is the first UI and stays as a fallback.
+
+## Conventions
+
+- **Platform:** **macOS 26+ only** (decided), so use the newest SwiftUI/AppKit APIs freely, with no
+  `#available` checks for older versions. Swift 6 language mode with strict concurrency. SwiftUI for views and
+  AppKit where SwiftUI can't do the job (the panel, the status item if needed).
+- **Identity:** bundle ID `io.github.jmcconne10.tether` (the helper is `io.github.jmcconne10.tether.hook`). The
+  support folder is `~/Library/Application Support/Tether/` (socket, backups, install records). The bundle ID is
+  permanent once released.
+- **App type:** agent app (`LSUIElement`, no Dock icon). **Not sandboxed**, because it has to edit
+  `~/.claude` and `~/.gemini` and inspect processes. Distribute it with Developer ID signing, the hardened
+  runtime, notarization, a DMG and a Homebrew cask. The owner has an Apple Developer Program membership.
+  There's no Mac App Store build.
+- **Dependencies:** none, apart from Sparkle (for auto-updates, added in a later milestone). Use
+  `Network.framework` or BSD sockets and Foundation JSON. Ask before adding any package.
+- **Privacy:** no analytics or telemetry, and no network calls except Sparkle update checks. Never log
+  prompts, tool inputs or file contents above debug level, and use `os.Logger` with `privacy: .private` for them.
+- **Concurrency:** UI state lives on `@MainActor`. Socket I/O and process inspection happen off the main
+  thread. Never block the main thread on a subprocess.
+- **Tests:** use Swift Testing (`import Testing`, `@Test`, `#expect`), not XCTest, and work test-first
+  using the `tdd` skill.
+- **Testability:** inject dependencies such as clock, file system, process lookup and socket path, so
+  adapters, the state machine and installers can be unit tested without a real agent. Store payload
+  fixtures in `Tests/Fixtures/<agent>/`.
+- **Comments:** explain *why*, especially for agent quirks. Link to the relevant doc or issue.
+- **Git:** Never commit `reference/`. Use small commits with imperative messages. Branch off `main` for each milestone.
+
+## Commands
+
+Not set up yet; add build, test and run commands here when the Xcode project is created.
