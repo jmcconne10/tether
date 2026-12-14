@@ -8,3 +8,7 @@ xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
+
+# SwiftPM build output
+.build/
+.swiftpm/

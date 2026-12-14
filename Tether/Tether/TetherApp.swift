@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import TetherCore
 
 @main
 struct TetherApp: App {

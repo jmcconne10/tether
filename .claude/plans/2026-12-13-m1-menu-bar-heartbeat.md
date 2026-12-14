@@ -43,30 +43,40 @@ The §8 hook command is safe as written.
    anything that isn't valid JSON (logged at debug level). `done` stays until the next prompt or until you
    choose **Mark as seen** in the menu, which sets it back to `idle`.
 6. **Lifecycle.** A small `AppDelegate`, bridged in with `@NSApplicationDelegateAdaptor`, starts the
-   listener in `applicationDidFinishLaunching` and cleans up in `applicationWillTerminate`. It doesn't start
-   the listener when the app is launched as a test host, so running tests never takes over your real socket.
+   listener in `applicationDidFinishLaunching` and cleans up in `applicationWillTerminate`. (Revised in
+   step 2: tests run from the `TetherCore` package, not inside the app, so no test-host check is needed.)
 7. **Privacy.** We log only the event name. The payload, which includes your prompt for
    `UserPromptSubmit`, is never logged above debug level, and then with `privacy: .private`.
 
 ## Files
 
+_Revised in step 2: testable logic lives in a local Swift package, `TetherCore` (agreed with the owner,
+following the `tdd` skill). The Xcode `TetherTests` target was removed._
+
 ```
-Tether/                         ← created by the Xcode wizard (step 1)
+TetherCore/                     ← local Swift package; no AppKit or SwiftUI imports
+  Package.swift
+  Sources/TetherCore/
+    HookMessage.swift           Decodable { hookEventName }
+    AppState.swift              @Observable @MainActor; Status enum; apply(_:)
+    SocketListener.swift        BSD socket, perms, peer UID, accept/read loop
+    SupportPaths.swift          ~/Library/Application Support/Tether paths (injectable)
+  Tests/TetherCoreTests/
+    HookMessageTests.swift
+    AppStateTests.swift
+    SocketListenerTests.swift   real socket in a temp dir: perms, round trip, stale file, live socket
+Tether/                         ← Xcode app, created by the wizard (step 1); depends on TetherCore
   Tether.xcodeproj
   Tether/
     TetherApp.swift             @main App + MenuBarExtra scene
     AppDelegate.swift           starts/stops the listener
-    AppState.swift              @Observable @MainActor; Status enum; apply(_:)
-    HookMessage.swift           Decodable { hookEventName }
-    SocketListener.swift        BSD socket, perms, peer UID, accept/read loop
-    SupportPaths.swift          ~/Library/Application Support/Tether paths (injectable)
-  TetherTests/
-    HookMessageTests.swift
-    AppStateTests.swift
-    SocketListenerTests.swift   real socket in a temp dir: perms, UID path, round trip, stale file
 README.md                       manual hook setup for M1
-.gitignore                      + xcuserdata/, DerivedData/, .DS_Store, *.xcuserstate
+.gitignore                      + xcuserdata/, DerivedData/, .DS_Store, *.xcuserstate, .build/
 ```
+
+**Seams (agreed):** `HookMessage(json:)`; `AppState.apply(_:)` / `markSeen()`;
+`SocketListener(path:onMessage:)` against a real socket in a temp dir. The peer-UID check is tested as
+a pure function `isAllowedPeer(peerUID:ownUID:)`; a real cross-user connection is a known gap.
 
 ## Steps (one small commit each)
 
@@ -78,7 +88,7 @@ README.md                       manual hook setup for M1
    **App Sandbox = No**, "Application is agent (UIElement)" (`INFOPLIST_KEY_LSUIElement`) = YES, Signing
    Team = your Developer team (automatic signing). I then verify everything with
    `xcodebuild -showBuildSettings` and fix up `.gitignore`.
-2. **`HookMessage`, test first.** Decode `{"hook_event_name": "Stop", …}` with extra fields, a missing field
+2. **`TetherCore` package + `HookMessage`, test first.** Decode `{"hook_event_name": "Stop", …}` with extra fields, a missing field
    and invalid JSON. (Concept: `Codable`, `CodingKeys`, `JSONDecoder`.)
 3. **`AppState`, test first.** Status transitions, unknown events and Mark as seen. (Concepts:
    `@Observable`, `@MainActor`, enums.)
@@ -112,7 +122,8 @@ README.md                       manual hook setup for M1
    write the handoff for M2.
 
 **Commands (added to CLAUDE.md in step 8):**
-`xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platform=macOS' test`
+- Logic tests: `swift test --package-path TetherCore`
+- App build: `xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platform=macOS' build`
 
 ## Concepts you'll meet (each explained when it first comes up)
 
@@ -124,8 +135,8 @@ vs. the hardened runtime vs. code signing · the SwiftUI `App`/`Scene` lifecycle
 
 ## Risks and open points
 
-- **Test host.** Xcode runs unit tests inside the app. The listener stays off in that case (decision 6),
-  and listener tests always use their own temp path.
+- **Test host.** No longer an issue: tests run from the package, not inside the app. Listener tests
+  still use their own short temp path.
 - **Hooks fire for every Claude session.** That includes the one building Tether, so the icon will react
   while we work. That's fine for M1 and makes a handy demo. Handling several sessions comes in M2.
 - **`nc` is a stopgap.** It sends no envelope or host info. M3 replaces it with `tether-hook`.
