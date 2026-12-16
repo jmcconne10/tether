@@ -17,6 +17,8 @@ public final class AppState {
     public private(set) var status: Status = .idle
     /// When the last recognized hook event arrived. Unknown events don't count.
     public private(set) var lastEventAt: Date?
+    /// Set when the socket listener couldn't start, so the menu can say why nothing is updating.
+    public private(set) var listenerProblem: String?
 
     public init() {}
 
@@ -33,6 +35,21 @@ public final class AppState {
             return
         }
         lastEventAt = date
+    }
+
+    public func reportListenerFailure(_ error: any Error) {
+        listenerProblem = switch error as? SocketListener.StartError {
+        case .alreadyRunning:
+            "Another copy of Tether is already running."
+        case .system(let call, let code):
+            "Can't listen for hooks (\(call) failed: \(String(cString: strerror(code))))."
+        case .pathTooLong:
+            "Can't listen for hooks (the socket path is too long)."
+        case .notASocket:
+            "Can't listen for hooks (a file that isn't a socket is in the way)."
+        case nil:
+            "Can't listen for hooks (\(error.localizedDescription))."
+        }
     }
 
     /// The user has seen the "done" state. Only clears `done`; a running turn stays `working`.

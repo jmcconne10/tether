@@ -80,4 +80,15 @@ private func hook(_ eventName: String) throws -> HookMessage {
 
         #expect(state.lastEventAt == t0)
     }
+
+    @Test("A listener failure is reported in words; another running copy gets its own message")
+    func listenerFailureIsDescribed() {
+        let alreadyRunning = AppState()
+        alreadyRunning.reportListenerFailure(SocketListener.StartError.alreadyRunning)
+        #expect(alreadyRunning.listenerProblem == "Another copy of Tether is already running.")
+
+        let other = AppState()
+        other.reportListenerFailure(SocketListener.StartError.system(call: "bind", errno: EACCES))
+        #expect(other.listenerProblem == "Can't listen for hooks (bind failed: Permission denied).")
+    }
 }
