@@ -12,8 +12,8 @@ as equally important as Claude Code, not as an afterthought.
   entitlements, run loops, codesigning and so on), explain it briefly in your reply. Prefer small, readable
   changes over clever ones. Never drop in large blocks of code without explaining how they work.
 - **Work in phases and milestones, and stop at each boundary for review.** Don't start the next milestone
-  without approval. Status: Phase 1 (research) is complete and waiting for review; see `docs/research.md`.
-  The next step is milestone M1 from that doc. No app code has been written yet.
+  without approval. Status: **M1 (menu bar heartbeat) is complete** on branch `m1-menu-bar-heartbeat`; see the Handoff in
+  `.claude/plans/2026-12-13-m1-menu-bar-heartbeat.md`. The next step is milestone M2 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
@@ -146,19 +146,34 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
   runtime, notarization, a DMG and a Homebrew cask. The owner has an Apple Developer Program membership.
   There's no Mac App Store build.
 - **Dependencies:** none, apart from Sparkle (for auto-updates, added in a later milestone). Use
-  `Network.framework` or BSD sockets and Foundation JSON. Ask before adding any package.
+  BSD sockets (chosen in M1: the peer-UID check needs the raw socket) and Foundation JSON. Ask before
+  adding any package.
 - **Privacy:** no analytics or telemetry, and no network calls except Sparkle update checks. Never log
   prompts, tool inputs or file contents above debug level, and use `os.Logger` with `privacy: .private` for them.
 - **Concurrency:** UI state lives on `@MainActor`. Socket I/O and process inspection happen off the main
-  thread. Never block the main thread on a subprocess.
+  thread. Never block the main thread on a subprocess. Both the app and `TetherCore` use `nonisolated` as the
+  default actor isolation (Xcode 26 defaults to `MainActor`), so mark UI types `@MainActor` explicitly.
 - **Tests:** use Swift Testing (`import Testing`, `@Test`, `#expect`), not XCTest, and work test-first
   using the `tdd` skill.
 - **Testability:** inject dependencies such as clock, file system, process lookup and socket path, so
   adapters, the state machine and installers can be unit tested without a real agent. Store payload
-  fixtures in `Tests/Fixtures/<agent>/`.
+  fixtures in `TetherCore/Tests/TetherCoreTests/Fixtures/<agent>/`.
+- **Layout:** testable logic lives in the local Swift package `TetherCore/`, which never imports AppKit or
+  SwiftUI. The Xcode app in `Tether/` is a thin UI shell with no test target.
 - **Comments:** explain *why*, especially for agent quirks. Link to the relevant doc or issue.
 - **Git:** Never commit `reference/`. Use small commits with imperative messages. Branch off `main` for each milestone.
 
 ## Commands
 
-Not set up yet; add build, test and run commands here when the Xcode project is created.
+Run from the repo root.
+
+```sh
+swift test --package-path TetherCore                       # logic tests (Swift Testing), a few seconds
+xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platform=macOS' build   # the app
+```
+
+- **Run:** ⌘R in Xcode, or `open` the built `Tether.app` from DerivedData (`xcodebuild … -showBuildSettings`
+  prints `BUILT_PRODUCTS_DIR`). It has no Dock icon; look for the circle in the menu bar.
+- **Send a test event:** `echo '{"hook_event_name":"Stop"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
+- **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
+  (use the full path: in zsh, `log` is a shell builtin).

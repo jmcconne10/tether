@@ -291,7 +291,20 @@ Details:
 ### 3.7 Project structure, dependencies, macOS version, sandboxing
 
 - Both are single Xcode projects (`.xcodeproj`) with one app target and Swift Package Manager dependencies. Neither uses
-  a separate Swift package for core logic.
+  a separate Swift package for core logic. (Tether does, from M1 on: the local package `TetherCore`.)
+- **Toolchain facts observed while building M1** (2026-12-13 to 16, Xcode 26.4.1, macOS 26.4):
+  - Xcode 26's New Project wizard defaults: App Sandbox **on**, deployment target = the current OS (26.4),
+    Swift 5 language mode, **Default Actor Isolation = MainActor**, Approachable Concurrency on, and a bundle ID
+    built from the product name (capital "T"). It also creates a git repo inside the folder unless you untick it.
+    Tether changes all of these except Approachable Concurrency.
+  - Xcode 26 projects use folder-synchronized groups, so `project.pbxproj` doesn't list source files.
+    Without a saved scheme, Xcode and `xcodebuild` generate one automatically.
+  - macOS `nc -U <socket>` exits about 20 ms after stdin reaches EOF. It doesn't keep the connection open, and
+    it fails at once if the socket is missing or stale. That makes it a safe stopgap hook transport.
+  - On macOS, a socket returned by `accept()` inherits `O_NONBLOCK` from the listening socket.
+  - `plutil -lint` can't validate JSON: it checks property lists only. Use `JSON.parse`, for example through
+    `osascript -l JavaScript`.
+  - In zsh, `log` is a shell builtin. Call `/usr/bin/log stream …` to read unified logs.
 - notchi layout: `Models/`, `Services/` (hooks, socket, state machine, session store, per-provider services),
   `Views/`, `UI/`, `Core/`, `Resources/` (bundled hook scripts), and `Tests/`. It is large because of features beyond
   alerts: usage quotas, cost dashboards, Devin cloud and LLM-based "emotion analysis".
@@ -354,6 +367,11 @@ Source: [hooks reference](https://code.claude.com/docs/en/hooks).
   non-2xx responses **fail open** by default (`onFailure: "block"` is opt-in), and `allowedHttpHookUrls` can restrict them.
 - **Hooks run in parallel.** The default timeout is 600 s for command and HTTP hooks, and `SessionEnd` gets only 1.5 s.
   Edits to settings files are picked up by Claude Code's file watcher without a restart.
+- **Observed in M1** (2026-12-16, Claude Code 2.1.345):
+  - A `command` hook running `nc -U <socket>` delivered `UserPromptSubmit` and then `Stop` to Tether, 1.4 s
+    apart for a one-word `claude -p` reply. Headless runs fire these hooks too.
+  - Hooks added to `settings.json` mid-session fired in the already-running interactive session, which
+    confirms the file-watcher behavior above.
 
 ### 4.2 Google Antigravity
 
@@ -519,7 +537,7 @@ Sources: [Hooks](https://antigravity.google/docs/hooks/), [ACP](https://antigrav
 | Component | Responsibility |
 |---|---|
 | `tether-hook` | Tiny CLI, embedded in `Tether.app/Contents/MacOS/` or `Contents/Helpers/`. Reads stdin and adds host info: its parent process chain (PID, name, bundle ID if any), TTY, and environment hints (`TERM_PROGRAM`, `TERM_SESSION_ID`, `ITERM_SESSION_ID`, `TMUX`, `TMUX_PANE`, `CLAUDE_CONFIG_DIR`). Sends an **envelope** to the socket, half-closes, and waits for a reply **only until the app closes the connection** (the app closes immediately for non-blocking events). Caps its wait with `--max-wait`. Prints whatever reply it gets and always exits 0. No agent-specific logic. |
-| `SocketListener` | Owns `~/Library/Application Support/Tether/tether.sock` (dir 0700, socket 0600). Verifies the peer UID, reads one envelope per connection, and keeps blocking connections in a `PendingRequests` table keyed by Tether's own request ID. Uses Network.framework (`NWListener` on a `.unix(path:)` endpoint) or BSD sockets; M1 decides which reads more clearly. |
+| `SocketListener` | Owns `~/Library/Application Support/Tether/tether.sock` (dir 0700, socket 0600). Verifies the peer UID, reads one envelope per connection, and keeps blocking connections in a `PendingRequests` table keyed by Tether's own request ID. **Decided in M1: BSD sockets with a `DispatchSource`** (`TetherCore/Sources/TetherCore/SocketListener.swift`). The peer-UID check needs the raw file descriptor for `getpeereid()`, and we found no public way to get one from Network.framework's `NWConnection`. |
 | `AgentAdapter` (protocol) | One per agent. `normalize(envelope) → [TetherEvent]`, `render(decision, for: request) → stdout bytes`, `installer`, `capabilities` (can approve? has session-end?). Adding an agent = one adapter + one installer. |
 | `SessionStore` (`@MainActor`, `@Observable`) | Applies events to per-session state (§7.3). Runs liveness and idle sweeps. Single source of truth for UI. |
 | `Installer` (per agent) | Consent-based install/uninstall of hook entries with the safety rules in `CLAUDE.md` (refuse unparseable, backup, atomic, symlink-aware, idempotent, prune only ours). |

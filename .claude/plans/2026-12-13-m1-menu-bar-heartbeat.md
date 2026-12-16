@@ -161,3 +161,43 @@ Notes:
 - In zsh, `log` is a shell builtin; use `/usr/bin/log stream` to read Tether's debug log.
 - Hooks were added to `~/.claude/settings.json` by Claude with the owner's OK; the original is at
   `~/.claude/settings.json.bak`.
+
+## Handoff (2026-12-16)
+
+**State:** Tether runs as a menu-bar-only app (Debug build) that listens on
+`~/Library/Application Support/Tether/tether.sock`. Hand-added `nc` hooks in `~/.claude/settings.json` make the icon go
+*working* on `UserPromptSubmit` and *done* on `Stop`, and Mark as Seen clears *done*. 22 Swift Testing tests in
+`TetherCore` pass (`swift test --package-path TetherCore`), and the app builds.
+
+**"Done when" check:**
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Typing a prompt turns the icon to *working* | Met; the visual from a real prompt was not confirmed in words | The real `UserPromptSubmit` reached Tether (debug log). Status rules are unit-tested. *Working* was seen from an `nc` test message. |
+| When Claude finishes, it changes to *done* | Met | The owner saw the checkmark after a real Claude turn ended in this session |
+| Quitting Tether doesn't disturb Claude | Met | `claude -p` ran fine with Tether quit. The hook took ~20 ms with exit 0 and no output whether Tether was running, crashed or quit. |
+
+**Open issues:**
+- The owner could quickly confirm, by eye, that a real prompt turns the icon dotted. The log proves the event arrives.
+- A connection from a *different* user can't be unit-tested. `isAllowedPeer` is tested as a pure function and the real
+  cross-user case remains a gap.
+- `SocketListener.start()` called twice on the same instance would leak the first socket. The app calls it once.
+  Add a guard when the listener is next touched.
+
+**Deferred:**
+- Per-session tracking (several Claude sessions at once currently share one icon), more hook events, fixtures → **M2**.
+- Installer and `tether-hook` helper → **M3**. **The M3 installer must also remove the hand-added `nc` entries** in
+  `~/.claude/settings.json`. They don't contain the helper path, so the "identify Tether's entries by helper path"
+  rule won't find them. The original file is backed up at `~/.claude/settings.json.bak`.
+- Handling concurrent connections (the listener serves one client at a time with a 2 s read timeout) → **M9**.
+- A shared Xcode scheme file for CI → **M10**.
+
+**Starter prompt for M2:**
+
+```
+Start milestone M2 from docs/research.md §8 ("Protocol + Claude adapter + many sessions"). Read CLAUDE.md,
+docs/research.md §7, §8 and §9, docs/adr/, and the Handoff section of
+.claude/plans/2026-12-13-m1-menu-bar-heartbeat.md first. Plan before writing any code: give me the plan, save it
+to .claude/plans/, and wait for my approval. Use the tdd skill and keep testable logic in the TetherCore package.
+Work on a new branch off main (merge or rebase m1-menu-bar-heartbeat first if it isn't merged yet).
+```
