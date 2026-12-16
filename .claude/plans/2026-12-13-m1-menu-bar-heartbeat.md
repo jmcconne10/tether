@@ -140,3 +140,24 @@ vs. the hardened runtime vs. code signing · the SwiftUI `App`/`Scene` lifecycle
 - **Hooks fire for every Claude session.** That includes the one building Tether, so the icon will react
   while we work. That's fine for M1 and makes a handy demo. Handling several sessions comes in M2.
 - **`nc` is a stopgap.** It sends no envelope or host info. M3 replaces it with `tether-hook`.
+
+## Step 7 results (2026-12-16)
+
+Claude Code 2.1.345, Debug build.
+
+| Check | Result |
+|---|---|
+| Menu icon idle → working → done, Mark as Seen | Pass (owner, by hand, using `nc` test messages) |
+| Real hooks reach Tether (`claude -p`) | Pass: log shows `Received UserPromptSubmit` then `Received Stop`, 1.4 s apart |
+| Hook command, Tether running | exit 0, no output, 0.022 s |
+| Hook command, Tether crashed (stale socket after `kill -9`) | exit 0, no output, 0.022 s; relaunch replaced the stale socket |
+| Hook command, Tether quit (socket removed on quit) | exit 0, no output, 0.026 s |
+| `claude -p` with Tether quit | Works, no errors; 3.6 s vs 4.0 s running (model time dominates) |
+| Permissions | Folder `drwx------`, socket `srw-------` |
+| Interactive session drives the icon | Pending: owner to confirm by eye |
+
+Notes:
+- `plutil -lint` can't validate JSON (it only checks property lists). The README now uses `JSON.parse` via `osascript`.
+- In zsh, `log` is a shell builtin; use `/usr/bin/log stream` to read Tether's debug log.
+- Hooks were added to `~/.claude/settings.json` by Claude with the owner's OK; the original is at
+  `~/.claude/settings.json.bak`.
