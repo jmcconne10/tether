@@ -39,7 +39,14 @@ variable). If the file already has a `hooks` key, add the two entries to it inst
 }
 ```
 
-Then start a new `claude` session. Claude Code reads hooks when a session starts.
+Check that the file is still valid JSON. A broken `settings.json` affects all of Claude Code. (`plutil -lint`
+doesn't work here: it checks property lists, not JSON.)
+
+```sh
+osascript -l JavaScript -e 'function run(a){ JSON.parse($.NSString.stringWithContentsOfFileEncodingError(a[0], $.NSUTF8StringEncoding, null).js); return "valid JSON" }' ~/.claude/settings.json
+```
+
+Claude Code picks up settings changes while it's running. Opening a new `claude` session also works.
 
 - **Submit a prompt:** the icon changes to a dotted circle (working).
 - **Claude finishes:** it changes to a checkmark (done). **Mark as Seen** in the menu clears it.
