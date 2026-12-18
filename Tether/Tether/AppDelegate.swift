@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store = self.store
-        let pipeline = HookPipeline(adapters: [ClaudeCodeAdapter()])
+        let pipeline = HookPipeline(adapters: [ClaudeCodeAdapter(), AntigravityAdapter()])
         let listener = SocketListener(path: SupportPaths.socketPath()) { data in
             // Runs on the listener's background queue, so decoding stays off the main thread.
             guard let event = pipeline.handle(data) else { return }

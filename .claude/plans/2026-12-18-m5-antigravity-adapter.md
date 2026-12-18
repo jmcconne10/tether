@@ -200,4 +200,9 @@ Docs:
   **Next:** step 2, `AntigravityAdapter`.
 - **Added** (owner request, mid step 2): `docs/antigravity-decisions.md`, a register of every decision that depends
   on Antigravity's behavior, for re-checking after Antigravity updates; linked from CLAUDE.md.
-- **Step 2 in progress:** kind mapping slice green (131 tests).
+- **Step 2 done** (2026-12-18): `AntigravityAdapter` built test-first in 5 slices (kinds; session details and parent;
+  tool fields; approval hint; Stop outcomes; product, headless, `hook_event` fallback). `TetherEvent.Tool` gained
+  `inferApprovalAfterMs` (`infer_approval_after_ms`). Registered in the app's `HookPipeline`; app builds. 149 tests pass.
+  Deviations: a `WaitMsBeforeAsync` outside 0-10 min uses the 11 s fallback (guards against nonsense values). Two test
+  corrections, both said at the time: the PreToolUse row moved out of the tool-fields table (it carries the hint), and
+  the session-details test gained the product. **Next:** step 3, `ApprovalWaitTracker`.

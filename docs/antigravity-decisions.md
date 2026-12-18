@@ -91,13 +91,13 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Assumes:** `fullyIdle: false` means work continues in the background (an async command, a running subagent), and a
   later Stop with `fullyIdle: true` follows. `fullyIdle` missing is treated as true.
 - **Re-check:** both values still sent; the later `true` Stop still arrives.
-- **Status:** kind built; background-work flag planned (M5 step 2).
+- **Status:** built (`AntigravityAdapter`).
 
 ### B5. `USER_CANCELED` → interrupted, `ERROR` → failed (Mapping, unverified)
 - **Assumes:** what the docs say; **never observed** in M4.
 - **Re-check:** cancel a turn and force an error; see whether these finally appear.
 - **If they appear:** the stale-working timeout (D2) matters less.
-- **Status:** planned (M5 step 2).
+- **Status:** built (`AntigravityAdapter`), untested against a real payload.
 
 ### B6. A subagent rolls up into its root conversation (Workaround)
 - **Assumes:** a child conversation has its own SessionStart and Stop, with the parent's id in `rootConversationId`. The
@@ -127,7 +127,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   means a prompt.
 - **Reason:** a fixed 6 s threshold false-alarmed on 6-10 s commands; owner chose this rule (ADR 0003, option A).
 - **Re-check:** the arg still exists; slow commands still go async at it.
-- **Status:** planned (adapter hint M5 step 2, timer step 3).
+- **Status:** hint built (`AntigravityAdapter.approvalGuessDelayMs`; values outside 0-10 min use the fallback); timer planned (M5 step 3).
 
 ### C3. A deny is cleared by any later event (Workaround)
 - **Assumes:** a deny sends **no PostToolUse**; the next events are PostInvocation, then Stop.
@@ -159,13 +159,13 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   it can't tell them apart.
 - **Re-check:** process names after an update (Electron helper names change easily).
 - **If it changes:** update the names in `AntigravityAdapter`; unknown chains just leave `product` out.
-- **Status:** planned (M5 step 2).
+- **Status:** built (`AntigravityAdapter.product`).
 
 ### E2. Headless = `agy` with `-p`, `--print` or `--prompt` (Detection)
 - **Assumes:** `agy -p` runs hooks too, with the flag visible on the `agy` process.
 - **Reason:** never alert on a run nobody is watching (CLAUDE.md decision 2).
 - **Re-check:** flag names in `agy --help`.
-- **Status:** planned (M5 step 2).
+- **Status:** built (`AntigravityAdapter`).
 
 ## Policy
 

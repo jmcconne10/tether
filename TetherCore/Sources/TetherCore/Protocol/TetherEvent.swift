@@ -40,6 +40,14 @@ public struct TetherEvent: Sendable, Equatable, Codable {
         public var id: String?
         public var summary: String?
         public var error: String?
+        /// On `tool.started`, for agents with no "waiting for approval" hook: after this many milliseconds with no
+        /// other event in the session, the app infers an approval wait (ADR 0003, docs/protocol.md §2).
+        public var inferApprovalAfterMs: Int?
+
+        private enum CodingKeys: String, CodingKey {
+            case name, id, summary, error
+            case inferApprovalAfterMs = "infer_approval_after_ms"
+        }
     }
 
     public struct Attention: Sendable, Equatable, Codable {
