@@ -5,12 +5,12 @@ import Testing
 
 /// A unique, short socket path for one test. Short matters: sun_path holds at most 103 bytes, and $TMPDIR
 /// alone is about 50. The folder isn't created here; the listener must create it.
-private func makeSocketPath() -> String {
+func makeSocketPath() -> String {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tt-\(UUID().uuidString.prefix(8))")
     return folder.appendingPathComponent("t.sock").path
 }
 
-private func removeFolder(of socketPath: String) {
+func removeFolder(of socketPath: String) {
     try? FileManager.default.removeItem(atPath: (socketPath as NSString).deletingLastPathComponent)
 }
 
@@ -23,7 +23,7 @@ private func send(_ text: String, to path: String) throws {
 }
 
 /// Collects messages the listener delivers on its own queue, so a test can wait for them.
-private final class Inbox: Sendable {
+final class Inbox: Sendable {
     private let messages = Mutex<[String]>([])
 
     func add(_ data: Data) { messages.withLock { $0.append(String(decoding: data, as: UTF8.self)) } }

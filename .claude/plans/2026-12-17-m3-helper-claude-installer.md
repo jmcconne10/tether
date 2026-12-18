@@ -155,4 +155,7 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
   aren't byte-exact, Undo covers them by restoring the backup). 65 tests pass.
 - **Step 3 done.** `HookHelper` (envelope with raw payload bytes spliced in, ancestor chain, option-name flags,
   tty), `ProcessInspector`/`EnvelopeSender` protocols; schema updated in `docs/protocol.md` §1. 73 tests pass.
-- **Next:** step 4, real `ProcessInspector` + `SocketSender`.
+- **Step 4 done.** `DarwinProcessInspector` (sysctl; name from argv[0], because Claude's native binary is a
+  version-named file behind a `claude` symlink) and `UnixSocketSender` (non-blocking connect with a 1 s poll,
+  `SO_NOSIGPIPE`, `SO_SNDTIMEO`). 77 tests pass.
+- **Next:** step 5, the `tether-hook` Xcode target.
