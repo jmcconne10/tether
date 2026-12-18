@@ -225,3 +225,8 @@ Docs:
   of removed sessions). `SessionRollUpTests` (9) and `CleanupPolicyTests` (5); 174 pass. Protocol §3 updated.
   A "done" subagent is one whose last event ended its turn (`turnEnded`), so a child that has only sent SessionStart
   doesn't count. **Next:** step 5, extract `HookInstaller`.
+- **Step 5 done** (2026-12-18): file handling moved from `ClaudeInstaller` into `HookInstaller`, driven by the
+  `HookConfigFormat` protocol (`agent`, `configPath`, `backupName`, `isDetected`, `installing`, `removing`,
+  `tetherEvents`). `ClaudeHookFormat` + a thin `ClaudeInstaller` keep the old API; `ClaudeHookConfig.ShapeError` is now an
+  alias of `HookConfigShapeError`. No test file changed; 174 pass; app builds. One addition: creating a missing config
+  file also creates its folder (0755), for `~/.gemini/config/`. **Next:** step 6, `AntigravityHookConfig` + validator.

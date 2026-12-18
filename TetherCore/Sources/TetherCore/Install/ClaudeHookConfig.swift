@@ -19,11 +19,7 @@ public enum ClaudeHookConfig {
 
     static let helperBundleSuffix = ".app/Contents/Helpers/tether-hook"
 
-    public enum ShapeError: Error, Equatable {
-        /// The document doesn't have the structure Claude Code documents, so we refuse to touch it. The string
-        /// names the part, e.g. "hooks.Stop".
-        case unexpected(String)
-    }
+    public typealias ShapeError = HookConfigShapeError
 
     /// Makes Tether's hooks exactly `events`. In each wanted event the first Tether hook is kept, rewritten if
     /// its helper path changed; an event without one gets a new matcher-less group at the end. Tether hooks in
