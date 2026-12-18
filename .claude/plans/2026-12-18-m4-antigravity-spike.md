@@ -168,4 +168,18 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   - #9 reopen produced a **new conversationId** with SessionStart (unclear if the owner resumed or started a new one).
   - Auto-run gaps: read_file 20 ms, failed sandboxed run_command 1.9-2.0 s. Process chain: `language_server` under
     `Antigravity`; transcriptPath under `~/.gemini/antigravity/`. Copy of the run in the scratchpad `m4/app-run`.
-- **Next:** IDE run (cancel #7 within 3 s), then CLI.
+- **Step 3, IDE run done** (2026-12-18, 88 recordings; owner: #3 asked approval, #4 denied, #6 asked the question,
+  nothing else prompted). IDE bundle still 2.10.0, but its agent runs the bundled `agy` (chain `agy > Antigravity IDE
+  Helper (Plugin) > Electron`), so it sends the new fields. `transcriptPath` is under `~/.gemini/antigravity/`, same
+  as the App: **the path can't tell App from IDE; the process chain can** (`language_server` under `Antigravity` vs
+  `agy` under `Antigravity IDE Helper`). Same behavior as the App:
+  - Approved BypassSandbox command: Pre→Post **22.5 s**, silent in between. Deny: no PostToolUse, PostInvocation 6.3 s
+    after the PreToolUse, then Stop fullyIdle true.
+  - `sleep 15` and `sleep 60`: PostInvocation + Stop fullyIdle false at **+10.1 s** (WaitMsBeforeAsync 10000).
+  - `ask_question`: 16 s, result `Duration: 16s A1: Green`.
+  - #7 cancel: **again no USER_CANCELED**; the event pattern is identical to an uncancelled run. Retest in the CLI by
+    cancelling a model response instead of a command.
+  - Subagent: this time the parent's final Stop **was** fullyIdle true (after the child's Stop), unlike the App run.
+  - **Resuming the same conversation fires no SessionStart** (PreInvocation invocationNum 0 only). A new conversation
+    does. Copy in the scratchpad `m4/ide-run`.
+- **Next:** CLI run, with #7 changed to cancel a long model reply.
