@@ -121,7 +121,11 @@ so the agent's PID is the **first entry whose `name` isn't a shell** (`sh`, `bas
         "name": { "type": "string" },
         "id": { "type": "string" },
         "summary": { "type": "string", "maxLength": 200, "description": "Short human-readable input, e.g. the command or file name." },
-        "error": { "type": "string" }
+        "error": { "type": "string" },
+        "infer_approval_after_ms": {
+          "type": "integer", "minimum": 0,
+          "description": "On tool.started, for agents with no approval hook: after this many ms with no other event in the session, the app infers attention.permission with confidence inferred (ADR 0003). Set by the Antigravity adapter."
+        }
       }
     },
     "attention": {
@@ -169,6 +173,7 @@ Session states and transitions (derived in `SessionStore`):
 | `session.started` | `idle` | no |
 | `turn.started`, `tool.started`, `tool.finished` | `working` | no (clears earlier alerts) |
 | `attention.permission` | `needsPermission`, except with no `tool` while `needsInput` (no change) | **yes** |
+| *(app)* silence past `tool.infer_approval_after_ms` | `needsPermission`, marked as a guess (`attention.confidence: inferred`); any later event in the session cancels or clears it; off when the setting is | **yes**, labeled "probably waiting for approval" |
 | `attention.input` | `needsInput` | **yes**, except reason `idle` while `finished` or `idle` (no change) |
 | `turn.finished` | `finished` (until seen or dismissed, then `idle`); stays `working` if `background_work` | **yes**, unless `background_work` |
 | `turn.interrupted` | `idle` | no (the user did it) |

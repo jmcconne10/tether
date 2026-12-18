@@ -119,7 +119,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   [ADR 0003](adr/0003-infer-antigravity-approval-waits.md) and research §9 decision 3; a setting turns it off.
 - **Re-check:** does a newer version add a permission or notification hook? **If it does, replace the guess with a
   reported signal** and keep the guess only for older versions.
-- **Status:** planned (M5 step 3).
+- **Status:** built in the core (`SessionStore.fireDueApprovalWaits`, `inferApprovalWaits`; `Session.attentionIsInferred`); app timer, toggle and label planned (M5 step 8).
 
 ### C2. Threshold = `toolCall.args.WaitMsBeforeAsync` + 1 s, fallback 11 s (Heuristic)
 - **Assumes:** a command that runs without a prompt either finishes within `WaitMsBeforeAsync` (undocumented; 5000 or
@@ -127,13 +127,13 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   means a prompt.
 - **Reason:** a fixed 6 s threshold false-alarmed on 6-10 s commands; owner chose this rule (ADR 0003, option A).
 - **Re-check:** the arg still exists; slow commands still go async at it.
-- **Status:** hint built (`AntigravityAdapter.approvalGuessDelayMs`; values outside 0-10 min use the fallback); timer planned (M5 step 3).
+- **Status:** hint built (`AntigravityAdapter.approvalGuessDelayMs`; values outside 0-10 min use the fallback); timer built (`SessionStore`; deadline measured from when the app receives the event).
 
 ### C3. A deny is cleared by any later event (Workaround)
 - **Assumes:** a deny sends **no PostToolUse**; the next events are PostInvocation, then Stop.
 - **Reason:** Stop arrives right after a deny, so it clears the guess even though PostInvocation isn't hooked (A4).
 - **Re-check:** what follows a deny.
-- **Status:** planned (M5 step 3).
+- **Status:** built (`SessionStore.apply` clears the pending tool on any event in the session).
 
 ## Session cleanup
 

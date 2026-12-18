@@ -47,6 +47,8 @@ public struct Session: Sendable, Equatable {
     public private(set) var lastEventAt: Date
     /// When `state` last changed; the menu shows the session's age from this.
     public private(set) var stateChangedAt: Date
+    /// True while `state` came from an inferred event (a guess, e.g. Antigravity's approval wait). The UI must say so.
+    public private(set) var attentionIsInferred = false
 
     /// The folder's last path component, e.g. "demo" for /Users/dev/projects/demo.
     public var projectName: String {
@@ -92,7 +94,24 @@ public struct Session: Sendable, Equatable {
         case .sessionEnded:
             break  // SessionStore removes the session
         }
+        // A permission request says whether it's a guess; anything that leaves needsPermission ends the guess.
+        if next.state != .needsPermission {
+            next.attentionIsInferred = false
+        } else if event.kind == .attentionPermission {
+            next.attentionIsInferred = event.attention?.confidence == .inferred
+        }
         if next.state != state { next.stateChangedAt = event.time }
+        return next
+    }
+
+    /// Takes back an inferred alert (the user turned guessing off): the tool was running when the guess was made, so
+    /// the session goes back to working. A reported state is left alone.
+    public func withdrawingGuess(at date: Date) -> Session {
+        guard attentionIsInferred else { return self }
+        var next = self
+        next.state = .working
+        next.attentionIsInferred = false
+        next.stateChangedAt = date
         return next
     }
 

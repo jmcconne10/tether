@@ -206,3 +206,9 @@ Docs:
   Deviations: a `WaitMsBeforeAsync` outside 0-10 min uses the 11 s fallback (guards against nonsense values). Two test
   corrections, both said at the time: the PreToolUse row moved out of the tool-fields table (it carries the hint), and
   the session-details test gained the product. **Next:** step 3, `ApprovalWaitTracker`.
+- **Step 3 done** (2026-12-18): inferred approval waits in `SessionStore` (`pendingApprovals`, `nextApprovalDeadline`,
+  `fireDueApprovalWaits()`, `inferApprovalWaits` setting) and `Session.attentionIsInferred` / `withdrawingGuess`. 10 tests
+  in `ApprovalGuessTests`, 159 pass. Protocol §2 (`infer_approval_after_ms`) and §3 (state row) updated.
+  Deviation: no separate `ApprovalWaitTracker` type; a dictionary in the store does the job with less code. Deadlines
+  are measured from the store clock when the event arrives (`received_at` is whole seconds). **Next:** step 4, roll-up and
+  per-agent cleanup.

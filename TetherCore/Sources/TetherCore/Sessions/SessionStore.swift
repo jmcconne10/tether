@@ -15,6 +15,18 @@ public final class SessionStore {
     private let liveness: any ProcessLiveness
     private let idleTimeout: TimeInterval
     private let now: @Sendable () -> Date
+    /// Tools that may be waiting for approval: when the deadline passes with no other event in the session, the store
+    /// infers an approval wait (ADR 0003). Set from `tool.inferApprovalAfterMs`; any later event clears it.
+    /// The "guess when Antigravity is waiting for approval" setting (on by default, research §9 decision 3).
+    public var inferApprovalWaits = true {
+        didSet {
+            guard !inferApprovalWaits else { return }
+            pendingApprovals = [:]
+            sessions = sessions.mapValues { $0.withdrawingGuess(at: now()) }
+        }
+    }
+
+    private var pendingApprovals: [SessionKey: (deadline: Date, tool: TetherEvent.Tool)] = [:]
 
     public init(liveness: any ProcessLiveness, idleTimeout: TimeInterval = 3600,
                 now: @escaping @Sendable () -> Date = { Date() }) {
@@ -27,11 +39,34 @@ public final class SessionStore {
         // Headless runs (`claude -p`) have no one to alert, so they never become sessions.
         guard event.session.interactive != false else { return }
         let key = SessionKey(agent: event.agent, id: event.session.id)
+        pendingApprovals[key] = nil  // any event in the session means it isn't silently waiting
+        if inferApprovalWaits, event.kind == .toolStarted, let ms = event.tool?.inferApprovalAfterMs, let tool = event.tool {
+            pendingApprovals[key] = (now().addingTimeInterval(Double(ms) / 1000), tool)
+        }
         if event.kind == .sessionEnded {
             sessions[key] = nil
             return
         }
         sessions[key] = sessions[key]?.applying(event) ?? Session(first: event)
+    }
+
+    /// When the app should next call `fireDueApprovalWaits()`. nil when nothing is pending.
+    public var nextApprovalDeadline: Date? {
+        pendingApprovals.values.map(\.deadline).min()
+    }
+
+    /// Turns every pending tool whose deadline has passed into an inferred approval wait. The app calls this from a
+    /// task that sleeps until `nextApprovalDeadline`.
+    public func fireDueApprovalWaits() {
+        let date = now()
+        for (key, pending) in pendingApprovals where pending.deadline <= date {
+            pendingApprovals[key] = nil
+            guard let session = sessions[key] else { continue }
+            let guess = TetherEvent(id: UUID(), time: date, agent: key.agent, session: .init(id: key.id),
+                                    kind: .attentionPermission, tool: pending.tool,
+                                    attention: .init(reason: .permission, confidence: .inferred))
+            sessions[key] = session.applying(guess)
+        }
     }
 
     public func markSeen(_ key: SessionKey) {
