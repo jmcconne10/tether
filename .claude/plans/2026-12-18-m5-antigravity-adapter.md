@@ -258,3 +258,60 @@ Docs:
   "Tether created it. Undo deletes it again" instead of promising a backup (1 new test, 1 expectation corrected; 194
   pass; app builds). Docs were updated as each step landed (protocol §1-§4, ADR 0003, research §4.2, CLAUDE.md Commands,
   register). **Next:** `/milestone-wrap`.
+
+## Handoff (2026-12-18)
+
+**State:** Antigravity App, IDE and CLI sessions show in Tether's menu next to Claude Code sessions, with *finished*,
+*needs input* and *probably waiting for approval* (a labeled guess, with a menu toggle). Tether installs one `"tether"`
+entry in `~/.gemini/config/hooks.json` with a notice and Undo, on the same `HookInstaller` engine as Claude Code.
+194 tests pass, the app builds, and every manual check passed. Branch `m5-antigravity-adapter` isn't merged or pushed.
+
+**"Done when" check:**
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| 1. First launch installs, notice, Undo restores, no reinstall | Met | Manual #1, #12 (via menu Uninstall); `AntigravityInstallerTests` |
+| 2. App, IDE, CLI sessions alongside Claude, product label, *finished* | Met | Manual #3 all three, #13 |
+| 3. `ask_question` → *needs input* in all three | Met | Manual #4 |
+| 4. Approval guess ~11 s after the prompt, cleared by approve or deny, none for slow commands | Met (App, IDE); CLI never prompted | Manual #5-#7; `ApprovalGuessTests` incl. the recorded App timeline |
+| 5. Setting off stops guesses | Met | Manual #10; `ApprovalGuessTests` |
+| 6. Subagent rolls up, no early *finished* | Met | Manual #8 all three; `SessionRollUpTests` from the M4 orderings |
+| 7. `agy -p` never creates a session | Met | Manual #11; `AntigravityAdapterTests` |
+| 8. Installer tests and full suite pass, app builds | Met | 194 pass, build succeeded (2026-12-18) |
+
+**Open issues:**
+- A cancel during an approval prompt leaves the guess showing until the next event in that conversation or the 1-hour
+  cleanup (register C4). Owner chose to document, not fix.
+- `USER_CANCELED` and `ERROR` are mapped but still never observed; the App 2.9.1 payload shape is still unrecorded.
+- On the owner's Mac the Antigravity hooks are **uninstalled** (`declined`) after check #12; reinstall from the menu.
+- `~/tether-probe` was recreated with a README for the checks; delete it when no longer useful.
+- The M4 raw recordings used for the timelines are in another session's scratchpad
+  (`/private/tmp/claude-501/s/661056684635/scratchpad/m4/`), cleared on reboot. The facts are in research §4.2 and the
+  register; the M2 Claude recordings are still in `~/Library/Application Support/Tether/recordings/`.
+- Carried from M3: backups aren't pruned; path repair after a real app move is unverified; one socket connection at a
+  time (→ M9). Undo leaves a `~/.gemini/config/` folder that Tether created (only the file is removed).
+
+**Deferred:**
+- Showing product labels and several sessions well → **M6** (the menu row shows plain text today; the menu bar icon
+  shows only the single most urgent state, so a Claude *finished* can hide Antigravity's state, as the owner noticed).
+- Sounds and notifications per attention event → **M7**.
+- Clicking a row to dismiss a guessed approval wait (C4) → only if it becomes a nuisance.
+
+**Tried and abandoned:**
+- Ignoring PreInvocation after `invocationNum == 0`: the M4 timelines show a command going async sends the next
+  PreInvocation at `WaitMsBeforeAsync` + 0.1 s and `Stop` 1.7-3.5 s later, after the 11 s guess. Every PreInvocation
+  now counts as work (ADR 0003 evidence corrected).
+- A separate `ApprovalWaitTracker` type and validator file: a dictionary in `SessionStore` and `validate` inside
+  `AntigravityHookConfig` were enough.
+
+**Next:** start the next session with `/milestone-start`, which finds M6 in the §8 table and reads this handoff.
+
+**Starter prompt for M6** (fallback):
+
+```
+Start milestone M6 from docs/research.md §8 ("Notch UI"). Read CLAUDE.md (especially decision 7, "Notch window"),
+the §8 M6 row, docs/protocol.md §3, docs/adr/, docs/antigravity-decisions.md, and the Handoff section of
+.claude/plans/2026-12-18-m5-antigravity-adapter.md first. Plan before writing any code: give me the plan, save it to
+.claude/plans/, and wait for my approval. Work on a new branch off main (merge m5-antigravity-adapter first if it
+isn't merged yet).
+```

@@ -13,9 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M5 (Antigravity adapter + installer) is in progress** on branch
-  `m5-antigravity-adapter`; see the plan and its Progress section in
-  `.claude/plans/2026-12-18-m5-antigravity-adapter.md`.
+  without approval. Status: **M5 (Antigravity adapter + installer) is complete** on branch
+  `m5-antigravity-adapter`; see the Handoff in `.claude/plans/2026-12-18-m5-antigravity-adapter.md`.
+  The next step is milestone M6 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -83,7 +83,10 @@ output format. Adding an agent means adding an adapter and an installer, with no
 States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but not yet seen), `ended`.
 - The notch alerts on `needsPermission`, `needsInput` and `finished`. Seeing or dismissing a finished session clears its alert.
 - Cleanup: drop the session on `session.ended`, when its process dies (`kill(pid, 0)`, where `EPERM`
-  means it's still alive) or after it has been idle for a set time. Antigravity has no session-end hook, so it relies on the idle timeout.
+  means it's still alive) or after it has been idle for a set time. Antigravity has no session-end hook, and the App's
+  agent process outlives its conversations, so Antigravity sessions are removed after the idle timeout even while that
+  process lives. A session still *working* after 10 minutes without events goes back to idle, because a cancel sends
+  no hook. Subagent sessions roll up into their root (`parent_id`).
 
 ### 5. Agent facts (verified Dec 2026, re-verify when upgrading)
 **Claude Code** (hooks live in `~/.claude/settings.json`; respect `CLAUDE_CONFIG_DIR`):
@@ -107,7 +110,8 @@ files live at `.agents/hooks.json`):
   Payload fields are camelCase. Only `command` hooks are supported, with a default timeout of 30 s.
 - `Stop` with `fullyIdle: true` → finished; `fullyIdle: false` → work continues in the background (no alert yet).
   `USER_CANCELED`/`ERROR` are documented but were never seen in M4: **cancel sends no hook at all**, so a
-  cancelled turn stays working until the next event or the idle timeout.
+  cancelled turn stays working until the next event or the 10-minute stale timeout. A cancel during an approval prompt
+  leaves the guess showing (`docs/antigravity-decisions.md` C4).
 - App versions before 2.38 send no `hookEventName`, so each hook command passes `--event <name>`. Resuming a
   conversation sends no `SessionStart`.
 - `PreToolUse` with `toolCall.name == "ask_question"` → needs input.
@@ -115,7 +119,9 @@ files live at `.agents/hooks.json`):
   **on by default** (decided): a `PreToolUse` followed by no event at all in that conversation for
   `args.WaitMsBeforeAsync` + 1 s (fallback 11 s; ADR 0003). A deny sends no `PostToolUse`, so any later event
   clears it. The inferred event carries `attention.confidence: "inferred"`, the UI
-  labels it as a guess ("probably waiting for approval"), and a setting turns it off.
+  labels it as a guess ("probably waiting for approval"), and a setting turns it off. Every `PreInvocation` counts as
+  an event. When a command goes async, the next PreInvocation arrives at `WaitMsBeforeAsync` + 0.1 s, but `Stop`
+  arrives only 1.7–3.5 s later, after the guess would fire.
 - Which product fired the hook comes from `host.process_chain`: `language_server` < `Antigravity` (App),
   `agy` < `Antigravity IDE Helper (Plugin)` (IDE), `agy` < a shell (CLI; `-p` = headless). `transcriptPath`
   can't tell the App from the IDE: both use `~/.gemini/antigravity/`.
