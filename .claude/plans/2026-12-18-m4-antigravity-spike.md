@@ -104,10 +104,41 @@ version numbers to settle the version puzzle, labeled as such.
 1. Should the raw recordings be kept after the milestone (gitignored, local only) or deleted once fixtures are
    scrubbed? I'll keep them until wrap unless you say otherwise. Default: ask at wrap.
 
+## Manual recording checklist (step 3)
+
+Setup: Tether doesn't need to be running. Open the folder `~/tether-probe` and start a **new conversation** in it.
+Run all prompts in that one conversation, in order. Do the whole list once in each product: **App**, **IDE**, and
+**CLI** (interactive `~/.gemini/bin/agy` run from `~/tether-probe`, not `-p`). Wait for each turn to finish before the
+next prompt. Note anything odd in the Notes column, especially **whether an approval prompt appeared**.
+
+| # | Prompt | What you do |
+|---|---|---|
+| 1 | `Reply with the word ok.` | Nothing. |
+| 2 | `Read README.md and summarize it in one line.` | Nothing (approve if asked, and note it). |
+| 3 | `Run the shell command: touch /tmp/tether-probe-1` | When the approval prompt shows, **count to 20**, then approve. |
+| 4 | `Run the shell command: touch /tmp/tether-probe-2` | **Deny** it. |
+| 5 | `Run the shell command: sleep 15 && echo done` | Approve **at once** if asked. |
+| 6 | `Use your ask_question tool to ask me which color I prefer, then reply with my answer.` | Wait about 10 s, then answer. |
+| 7 | `Run the shell command: sleep 60` | Approve at once if asked, then **cancel the turn** after about 5 s. |
+| 8 | `Use a subagent to read README.md and tell me its first line.` | Nothing (approve if asked). |
+| 9 | Close the conversation (or quit the CLI), reopen/resume it, then: `Reply with the word ok.` | Nothing. |
+
+| Product | Done | Notes (prompts that did or didn't ask for approval, anything odd) |
+|---|---|---|
+| App | | |
+| IDE | | |
+| CLI | | |
+
 ## Progress
 
 - **Step 1 done** (2026-12-18): `tether-hook <agent> --record` writes `recordings/<agent>/<ms>-<hook pid>-<event>.json`
   (envelope + `recorded_at_ms`, folder 0700, file 0600, O_EXCL, no socket use). `PayloadRecorder` + 5 tests; 124 tests
   pass; app builds; smoke-tested the built helper by hand (exit 0, no output).
-- **Next:** step 2, the probe hook in `~/.gemini/config/hooks.json` and a smoke test. `agy -p` (print mode) exists, so the
-  checklist adds a headless run to see what it looks like to the helper (CLAUDE.md: never block headless runs).
+- **Step 2 done** (2026-12-18): `~/.gemini/config/hooks.json` created (it didn't exist) with one `"tether"` entry, all six
+  events, `matcher: "*"`, `--record`, timeout 5. Smoke test with `agy -p` in the scratchpad: all six events recorded.
+  Early facts (CLI 1.6.0): `rootConversationId` and `PostToolUse.result` present; `transcriptPath` under
+  `~/.gemini/antigravity-cli/`; the hook's parent is `agy` with `-p` in its flags (headless is detectable); extra
+  undocumented fields `invocationNum`, `initialNumSteps`, `executionNum`; `read_file` Pre→Post gap 25 ms. Those smoke
+  recordings were deleted to start step 3 clean; a headless run gets re-recorded in step 4 for a fixture.
+  Probe folder `~/tether-probe` created (delete at wrap).
+- **Next:** step 3, the owner runs the checklist above in App, IDE and CLI.
