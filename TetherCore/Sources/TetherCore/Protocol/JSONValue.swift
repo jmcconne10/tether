@@ -46,3 +46,10 @@ extension JSONValue: Encodable {
         }
     }
 }
+
+extension JSONValue {
+    /// The string, if this value is one. Lets adapters read optional payload fields concisely.
+    public var stringValue: String? {
+        if case .string(let value) = self { value } else { nil }
+    }
+}
