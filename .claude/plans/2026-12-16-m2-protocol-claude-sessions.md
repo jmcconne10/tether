@@ -144,3 +144,25 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
 2. ~~Is the 1-hour idle timeout OK for sessions without a PID?~~ **Decided 2026-12-16: yes, 1 hour.**
 3. ~~Who edits `~/.claude/settings.json` in step 0?~~ **Decided 2026-12-16: Claude does, backing it up
    first and showing the diff.**
+
+## Progress (2026-12-17)
+
+Steps 0–8 done and committed. 56 tests pass; the app builds. Changes from the plan, found along the way:
+- Subagent hooks are ignored instead of mapped to tool events: an internal `SubagentStop` follows every `Stop`.
+- `turn.finished` with background work keeps the session `working` (no alert).
+- The listener ignores empty connections (another Tether probing the socket); a second `start()` is a no-op.
+  The M1 handoff's "leak" didn't happen: the second start threw `alreadyRunning` instead.
+- The listener-failure message moved from `AppState` to `SessionStore`.
+
+## Manual verification (step 9)
+
+Quit the M1 build first, then run the new one (⌘R in Xcode, or open it from DerivedData).
+
+| # | Do | Expect | Result |
+|---|---|---|---|
+| 1 | `mkdir -p /tmp/tether-a /tmp/tether-b`; start `claude` in each, in two terminal windows | Two rows, `tether-a` and `tether-b`, both Idle | |
+| 2 | In `tether-a`, ask for something short | Its row goes Working…, then Finished; icon becomes a checkmark | |
+| 3 | Click the `tether-a` row | It goes back to Idle | |
+| 4 | In `tether-b`, `claude --permission-mode default`, ask it to `run touch x.txt`, don't answer yet | `tether-b` shows Needs permission; icon is a raised hand | |
+| 5 | In `tether-a`, type `/exit` | `tether-a` disappears at once | |
+| 6 | Close `tether-b`'s terminal window without exiting Claude | `tether-b` disappears within about 15 s | |
