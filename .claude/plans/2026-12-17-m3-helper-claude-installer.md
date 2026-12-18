@@ -148,4 +148,7 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
 - **Step 0 done (2026-12-17).** Backed up `~/.claude/settings.json` to
   `~/Library/Application Support/Tether/backups/claude-settings.json.2026-12-17-before-m3`, then removed its
   `hooks` key (all 13 entries were `dev-hook.sh`; no other hooks). Claude events don't reach Tether until step 9.
-- **Next:** step 1, per-event minimum Claude Code versions.
+- **Step 1 done.** Per-event minimum versions are in `docs/research.md` §4.1. Finding: since 2.1.101 an unknown
+  event name no longer disables the whole settings file. Unknown version → install the events that predate 2.1
+  (all except `StopFailure`, `PostToolUseFailure`, `Interrupt`).
+- **Next:** step 2, `OrderedJSON`.

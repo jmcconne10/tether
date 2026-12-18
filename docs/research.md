@@ -384,6 +384,22 @@ Source: [hooks reference](https://code.claude.com/docs/en/hooks).
   - Hooks run through a shell, and the hook's ancestor chain reaches the `claude` process (`$PPID` of an
     `exec`'d script), which gives Tether a PID for the `kill(pid, 0)` liveness check.
   - `StopFailure` (API errors) wasn't observed; its fixture follows the hooks docs.
+- **Minimum versions per event** (from the [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md),
+  read 2026-12-17 at 2.1.352). The M3 installer gates on these:
+
+  | Event | Since | Changelog evidence |
+  |---|---|---|
+  | `PreToolUse`, `PostToolUse`, `Notification`, `Stop` | 1.0.38 | "Released hooks" (the original set, per the hooks docs of the time; the line doesn't list them) |
+  | `UserPromptSubmit` | 1.0.54 | "Added UserPromptSubmit hook" |
+  | `SessionStart` | 1.0.62 | "Added SessionStart hook" |
+  | `SessionEnd` | 1.0.85 | "Introduced SessionEnd hook" |
+  | `PermissionRequest` | 2.0.45 | "Added `PermissionRequest` hook" |
+  | `StopFailure` | 2.1.78 | "Added `StopFailure` hook event" |
+  | `PostToolUseFailure` | ≤ 2.1.119 | No "added" line; first mentioned in 2.1.119, so we gate on that |
+  | `Interrupt` | 2.1.335 | "Added an `Interrupt` hook event" |
+
+  **Since 2.1.101** an unrecognized hook event name no longer makes Claude Code ignore the *whole* settings file
+  ("Improved settings resilience"). Before that it did, which is why gating matters on older versions.
 
 ### 4.2 Google Antigravity
 
