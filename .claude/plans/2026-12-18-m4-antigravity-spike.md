@@ -213,4 +213,8 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   §4 Antigravity table validated with notes (event name passed by the hook command, an envelope field for it in M5);
   ADR 0003 has the threshold rule. CLAUDE.md decision 5 is now partly out of date (USER_CANCELED/ERROR never seen,
   product detection by process chain, event name argument): proposed edits go to milestone-wrap.
-- **Next:** step 7, cleanup.
+- **Step 7 done:** `~/.gemini/config/hooks.json` deleted (it held only the `"tether"` entry; Antigravity is back to
+  no hooks file) and `~/tether-probe` deleted. The live `recordings/antigravity/` folder is empty; copies of the three
+  runs are in the session scratchpad (`m4/app-run`, `ide-run`, `cli-run`), which a reboot clears. The M2 Claude
+  recordings are still in `recordings/` (carried over from M3's handoff).
+- **Next:** `/milestone-wrap`.
