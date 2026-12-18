@@ -296,3 +296,28 @@ public struct OrderedJSONDocument: Sendable, Equatable {
 
     public func data() -> Data { Data((value.printed(indent: indent) + trailing).utf8) }
 }
+
+extension OrderedJSON {
+    /// An object's value for `key`, or nil (also nil when this isn't an object). With duplicate keys the last
+    /// one wins, as in `JSON.parse`. Setting replaces the value in place, keeping its position; a new key is
+    /// appended; setting nil removes every member with that key. Setting on a non-object does nothing.
+    public subscript(key: String) -> OrderedJSON? {
+        get {
+            guard case .object(let members) = self else { return nil }
+            return members.last { $0.key == key }?.value
+        }
+        set {
+            guard case .object(var members) = self else { return }
+            if let newValue {
+                if let index = members.lastIndex(where: { $0.key == key }) {
+                    members[index].value = newValue
+                } else {
+                    members.append(.init(key, newValue))
+                }
+            } else {
+                members.removeAll { $0.key == key }
+            }
+            self = .object(members)
+        }
+    }
+}

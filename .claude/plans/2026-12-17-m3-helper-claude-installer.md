@@ -162,4 +162,9 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
   embedded in `Contents/Helpers` with code-sign-on-copy; signed `io.github.jmcconne10.tether.hook`, hardened runtime,
   `codesign --verify --deep --strict` passes. Proven by hand: a payload piped through the built helper reached the
   running app (exit 0, empty stdout). The "quit Tether, hooks still fine" check moves to the step 10 table.
-- **Next:** step 6, `ClaudeHookConfig` + `ClaudeVersion`.
+- **Step 6 done.** `ClaudeVersion` + `ClaudeHookEvents` (unknown version → assume 2.0.x) and `ClaudeHookConfig`
+  (single-quoted command, recognized by `.app/Contents/Helpers/tether-hook`; install reconciles: keep/repair the
+  first Tether hook per event, drop duplicates and unwanted events; remove = install of no events). Known edge,
+  tested: a user's own *empty* list for an event we hook is dropped on surgical uninstall (Undo of an unchanged file
+  restores the backup bytes instead). 94 tests pass.
+- **Next:** step 7, `ConfigFileStore` + `InstallState` + `ClaudeInstaller`.
