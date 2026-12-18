@@ -234,3 +234,9 @@ Docs:
   entry, remove only ours, list events) with `validate` in the same file instead of a separate validator type.
   `ClaudeHookConfig.command` gained `extraArguments`. 4 test functions plus 2 tables (17 cases); 182 pass.
   **Next:** step 7, Antigravity installer.
+- **Step 7 done** (2026-12-18): `AntigravityHookFormat` (detection by product folder, `~/.gemini/config/hooks.json`,
+  backups named `antigravity-hooks.json.<time>`), driven by `HookInstaller`; no `AntigravityEnvironment` type was needed
+  (the app passes `~/.gemini`). 2 red/green tests for the format, then 8 guard tests (existing file, permissions, backup,
+  malformed / schema / foreign refusals, Undo restore and delete, edit-then-Undo, moved app, removed by hand, symlink),
+  green on first run as expected. 192 pass. Undo leaves a `config/` folder Tether created (only the file is removed).
+  **Next:** step 8, app wiring.

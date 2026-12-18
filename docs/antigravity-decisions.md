@@ -43,7 +43,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Reason:** install and uninstall touch only our entry; workspace files (`.agents/hooks.json`) belong to projects.
 - **Re-check:** a hook in the global file still fires in each product; the schema (entry → events) is unchanged.
 - **If it changes:** update `AntigravityHookConfig` and its validator.
-- **Status:** config built (`AntigravityHookConfig`); installer planned (M5 step 7).
+- **Status:** built (`AntigravityHookConfig`, `AntigravityHookFormat` + `HookInstaller`).
 
 ### A3. Strict validation before and after writing hooks.json (Safety)
 - **Assumes:** a malformed hooks.json is rejected **entirely**, silently disabling every hook the user has.
@@ -63,7 +63,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Assumes:** these folders exist once a product has run; `~/.gemini` alone is shared with Gemini CLI.
 - **Reason:** avoid installing hooks for someone who only has Gemini CLI.
 - **Re-check:** folder names after an update or rename.
-- **Status:** planned (M5 step 7).
+- **Status:** built (`AntigravityHookFormat.isDetected`).
 
 ## Mapping hooks to states
 
