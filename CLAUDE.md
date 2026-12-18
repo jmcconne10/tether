@@ -7,13 +7,14 @@ as equally important as Claude Code, not as an afterthought.
 
 ## How to work in this repo
 
-- **This is a learning project.** The owner knows software and infrastructure well but is new to Swift
-  and macOS development. When you introduce a Swift or Apple concept (actors, `@Observable`, `NSPanel`,
-  entitlements, run loops, codesigning and so on), explain it briefly in your reply. Prefer small, readable
-  changes over clever ones. Never drop in large blocks of code without explaining how they work.
-- **Work in phases and milestones, and stop at each boundary for review.** Don't start the next milestone
-  without approval. Status: **M1 (menu bar heartbeat) is complete** on branch `m1-menu-bar-heartbeat`; see the Handoff in
-  `.claude/plans/2026-12-13-m1-menu-bar-heartbeat.md`. The next step is milestone M2 from `docs/research.md` §8.
+- **The owner knows software and infrastructure well but is new to Swift and macOS.** Explain a Swift or
+  Apple concept only when asked, or when it bears on a decision the owner has to make. Prefer small, readable
+  changes over clever ones.
+- **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
+  owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
+  outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
+  without approval. Status: **M2 (protocol, Claude adapter, many sessions) is in progress** on branch
+  `m2-protocol-claude-sessions`; see `.claude/plans/2026-12-16-m2-protocol-claude-sessions.md`.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
