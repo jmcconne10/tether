@@ -34,10 +34,13 @@ public enum HookHelper {
         }
 
         let host = HostInfo(hookPID: hookPID, processChain: chain, tty: tty)
-        guard let data = envelope(agent: arguments[1], payload: stdin, host: host, receivedAt: now) else { return }
+        // `--event <name>`: some agents' payloads don't name the event (Antigravity before 2.38), so the hook command
+        // does. Passed through uninterpreted (docs/protocol.md §1).
+        let options = Array(arguments.dropFirst(2))
+        let event = options.firstIndex(of: "--event").flatMap { $0 + 1 < options.count ? options[$0 + 1] : nil }
+        guard let data = envelope(agent: arguments[1], payload: stdin, host: host, receivedAt: now,
+                                  hookEvent: event) else { return }
         if record {
-            let options = Array(arguments.dropFirst(2))
-            let event = options.firstIndex(of: "--event").flatMap { $0 + 1 < options.count ? options[$0 + 1] : nil }
             PayloadRecorder.write(envelope: data, payload: String(decoding: stdin, as: UTF8.self), agent: arguments[1],
                                   hookPID: hookPID, now: now, root: recordingsRoot, eventArgument: event)
         } else {
@@ -47,13 +50,15 @@ public enum HookHelper {
 
     /// Builds the envelope bytes, or nil if the payload shouldn't be sent (empty, too big, not a JSON object,
     /// or an invalid agent name). The payload bytes are embedded unmodified.
-    public static func envelope(agent: String, payload: Data, host: HostInfo, receivedAt: Date) -> Data? {
+    public static func envelope(agent: String, payload: Data, host: HostInfo, receivedAt: Date,
+                                hookEvent: String? = nil) -> Data? {
         guard payload.count <= maxPayloadBytes, isValidAgentName(agent),
               let text = String(data: payload, encoding: .utf8),
               case .object = try? OrderedJSON.parse(text)
         else { return nil }
 
-        let header = Header(v: 1, agent: agent, receivedAt: receivedAt, host: host)
+        let safeEvent = hookEvent.map(PayloadRecorder.safeName).flatMap { $0.isEmpty ? nil : $0 }
+        let header = Header(v: 1, agent: agent, receivedAt: receivedAt, host: host, hookEvent: safeEvent)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601  // whole seconds, which the app's .iso8601 decoder expects
         guard var data = try? encoder.encode(header), data.last == UInt8(ascii: "}") else { return nil }
@@ -92,10 +97,12 @@ public enum HookHelper {
         var agent: String
         var receivedAt: Date
         var host: HostInfo
+        var hookEvent: String?  // left out of the JSON when nil (synthesized encodeIfPresent)
 
         enum CodingKeys: String, CodingKey {
             case v, agent, host
             case receivedAt = "received_at"
+            case hookEvent = "hook_event"
         }
     }
 }

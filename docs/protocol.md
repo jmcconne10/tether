@@ -32,6 +32,10 @@ protocol, after M10. The app currently drops `tether`-format envelopes.)*
     "v": { "const": 1 },
     "agent": { "type": "string", "pattern": "^[a-z0-9-]+$", "examples": ["claude-code", "antigravity"] },
     "payload_format": { "enum": ["native", "tether"], "default": "native" },
+    "hook_event": {
+      "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$",
+      "description": "The hook command's `--event <name>`, reduced to letters, digits and underscores. For agents whose payload may not name the event (Antigravity before 2.38). Passed through, not interpreted, by the helper."
+    },
     "received_at": { "type": "string", "format": "date-time" },
     "host": {
       "type": "object",
@@ -226,8 +230,8 @@ Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
 `Fixtures/antigravity/`)*
 
 The hook command passes the event name (`tether-hook antigravity --event <name>`) because App versions before 2.38 send
-no `hookEventName`. The adapter uses the payload's `hookEventName` when present and the argument otherwise. (M5 adds an optional envelope
-field in §1 that carries the argument; the helper still doesn't interpret it.)
+no `hookEventName`. The adapter uses the payload's `hookEventName` when present and the envelope's `hook_event`
+(§1) otherwise.
 
 | Antigravity hook | TetherEvent |
 |---|---|

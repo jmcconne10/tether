@@ -136,6 +136,22 @@ import Testing
         #expect(envelope.host?.processChain?.map(\.pid) == Array((89...100).reversed()))
     }
 
+    @Test("--event <name> is passed through as the envelope's hook_event, reduced to a safe name", arguments: [
+        (["tether-hook", "antigravity", "--event", "PreToolUse"], "PreToolUse"),
+        (["tether-hook", "antigravity", "--event", "Pre Tool\"Use"], "PreToolUse"),
+        (["tether-hook", "antigravity", "--event"], nil),
+        (["tether-hook", "antigravity", "--event", "!!"], nil),
+        (["tether-hook", "antigravity"], nil),
+    ] as [([String], String?)])
+    func eventArgumentReachesEnvelope(arguments: [String], expected: String?) throws {
+        let sender = RecordingSender()
+        HookHelper.run(arguments: arguments, stdin: Data(#"{"conversationId":"c1"}"#.utf8),
+                       socketPath: try socketStandIn(), hookPID: 900, parentPID: 800, now: Self.receivedAt,
+                       inspector: FakeProcesses(Self.processes), sender: sender)
+        let envelope = try Envelope.decode(try #require(sender.sent.withLock { $0.first?.0 }))
+        #expect(envelope.hookEvent == expected)
+    }
+
     @Test("A missing agent argument sends nothing")
     func missingAgentArgument() throws {
         let sender = RecordingSender()

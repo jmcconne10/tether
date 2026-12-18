@@ -64,10 +64,13 @@ public struct Envelope: Sendable, Equatable, Decodable {
     public var payloadFormat: PayloadFormat
     public var receivedAt: Date?
     public var host: HostInfo?
+    /// The hook command's `--event <name>`, for agents whose payload may not name the event (docs/protocol.md §1).
+    public var hookEvent: String?
     public var payload: JSONValue
 
     private enum CodingKeys: String, CodingKey {
         case v, agent, host, payload
+        case hookEvent = "hook_event"
         case payloadFormat = "payload_format"
         case receivedAt = "received_at"
     }
@@ -83,6 +86,7 @@ public struct Envelope: Sendable, Equatable, Decodable {
         payloadFormat = try container.decodeIfPresent(PayloadFormat.self, forKey: .payloadFormat) ?? .native
         receivedAt = try container.decodeIfPresent(Date.self, forKey: .receivedAt)
         host = try container.decodeIfPresent(HostInfo.self, forKey: .host)
+        hookEvent = try container.decodeIfPresent(String.self, forKey: .hookEvent)
         payload = try container.decode(JSONValue.self, forKey: .payload)
         guard case .object = payload else {
             throw DecodingError.dataCorruptedError(forKey: .payload, in: container, debugDescription: "payload must be an object")
@@ -90,7 +94,8 @@ public struct Envelope: Sendable, Equatable, Decodable {
     }
 
     public init(agent: String, payloadFormat: PayloadFormat = .native, receivedAt: Date? = nil,
-                host: HostInfo? = nil, payload: JSONValue) {
+                host: HostInfo? = nil, hookEvent: String? = nil, payload: JSONValue) {
+        self.hookEvent = hookEvent
         self.agent = agent
         self.payloadFormat = payloadFormat
         self.receivedAt = receivedAt
