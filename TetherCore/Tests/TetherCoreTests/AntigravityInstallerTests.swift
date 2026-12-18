@@ -34,7 +34,8 @@ import Testing
     func installsFresh(product: String) throws {
         try makeProductFolder(product)
         let result = installer().launch()
-        #expect(result == .installed(.init(path: hooksPath, events: Self.events, added: Self.events, removed: [])))
+        #expect(result == .installed(.init(path: hooksPath, events: Self.events, added: Self.events, removed: [],
+                                           createdFile: true)))
         let written = try OrderedJSON.parse(try #require(tmp.read("gemini/config/hooks.json")))
         #expect(written == .object([.init("tether", try AntigravityHookConfigTests.expectedEntry())]))
         #expect(installer().record?.status == .installed)
@@ -134,5 +135,16 @@ import Testing
         try installer().uninstall()
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: hooksPath) == tmp.path("dotfiles/hooks.json"))
         #expect(tmp.read("dotfiles/hooks.json") == AntigravityHookConfigTests.userFile)
+    }
+
+    @Test("The change says whether Tether created the file, so the notice doesn't promise a backup that doesn't exist")
+    func changeSaysCreated() throws {
+        try makeProductFolder()
+        guard case .installed(let created) = installer().launch() else { Issue.record("not installed"); return }
+        #expect(created.createdFile)
+
+        try installer().uninstall()
+        try tmp.write("{}\n", to: "gemini/config/hooks.json")
+        #expect(try installer().install().createdFile == false)
     }
 }

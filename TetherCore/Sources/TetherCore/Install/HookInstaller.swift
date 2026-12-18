@@ -12,6 +12,8 @@ public struct HookInstaller: Sendable {
         public var events: [String]
         public var added: [String]
         public var removed: [String]
+        /// Tether created the file (there was none), so there's no backup and Undo deletes it.
+        public var createdFile = false
     }
 
     public enum Refusal: Error, Equatable, Sendable {
@@ -81,7 +83,9 @@ public struct HookInstaller: Sendable {
         try write(written, over: snapshot)
         try state.setRecord(AgentInstallRecord(status: .installed, configPath: configPath, backupPath: backupPath,
                                                writtenSHA256: Self.sha256(written), updatedAt: now()), for: format.agent)
-        return change(from: before.value, to: after.value)
+        var change = change(from: before.value, to: after.value)
+        change.createdFile = snapshot == nil
+        return change
     }
 
     /// For an existing install: repair the helper path and the event list. It only ever changes hooks that are

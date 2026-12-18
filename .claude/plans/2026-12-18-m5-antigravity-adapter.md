@@ -173,19 +173,19 @@ Docs:
 
 | # | Check | App | IDE | CLI |
 |---|---|---|---|---|
-| 1 | First launch: notice lists `~/.gemini/config/hooks.json` and the events; file has one `"tether"` entry | | n/a | n/a |
-| 2 | Are hooks picked up without restarting the product? (records the open question from M4) | | | |
-| 3 | Plain prompt → *working* → *finished*, product label right | | | |
-| 4 | `ask_question` → *needs input*; answering → *working* | | | |
-| 5 | Prompted command, wait ~20 s → *probably waiting for approval* ~11 s after the prompt; approve clears it | | | |
-| 6 | Prompted command, deny → guess clears | | | |
-| 7 | `sleep 15` run without a prompt → no guess | | | |
-| 8 | Subagent → one row; no *finished* before the parent's answer | | | |
-| 9 | Cancel mid-turn → stays *working*, back to *idle* after the stale timeout (can be shortened for the test) | | | |
-| 10 | Inference toggle off → step 5 gives no alert | | | |
-| 11 | `agy -p "hi"` → no session | n/a | n/a | |
-| 12 | Undo in the notice → hooks.json restored exactly (or deleted); relaunch doesn't reinstall | | n/a | n/a |
-| 13 | Claude Code still works alongside (one prompt → *finished*) | | | |
+| 1 | First launch: notice lists `~/.gemini/config/hooks.json` and the events; file has one `"tether"` entry | Pass | n/a | n/a |
+| 2 | Are hooks picked up without restarting the product? (records the open question from M4) | Pass: yes, no restart needed | | |
+| 3 | Plain prompt → *working* → *finished*, product label right | Pass | Pass | Pass |
+| 4 | `ask_question` → *needs input*; answering → *working* | Pass | Pass | Pass |
+| 5 | Prompted command, wait ~20 s → *probably waiting for approval* ~11 s after the prompt; approve clears it | Pass | Pass | n/a (CLI ran it without asking, as in M4; no false guess) |
+| 6 | Prompted command, deny → guess clears | Pass | Pass | n/a (no prompt) |
+| 7 | `sleep 15` run without a prompt → no guess | Pass | Pass | Pass |
+| 8 | Subagent → one row; no *finished* before the parent's answer | Pass | Pass | Pass |
+| 9 | Cancel mid-turn → stays *working*, back to *idle* after the stale timeout | Pass (essay cancelled, idle after 10 min) | | |
+| 10 | Inference toggle off → step 5 gives no alert | Pass | | |
+| 11 | `agy -p "hi"` → no session | n/a | n/a | Pass |
+| 12 | Undo in the notice → hooks.json restored exactly (or deleted); relaunch doesn't reinstall | Pass via menu Uninstall (OK had been clicked): file deleted, record `declined`, relaunch didn't reinstall | n/a | n/a |
+| 13 | Claude Code still works alongside (one prompt → *finished*) | Pass | | |
 
 ## Open questions
 
@@ -251,3 +251,10 @@ Docs:
   (no hook on cancel). Owner decided to document it, not change code: register C4, protocol §4 note. To fix after the
   checklist: the notice says "The original file is backed up" even when Tether created the file (no original).
   #9 (essay cancelled, 10-minute wait) running.
+- **Step 9 done** (2026-12-18): every check passes (table above); CLI #5 and #6 n/a because the CLI didn't prompt. #12
+  was done through the menu's Uninstall because the notice had been dismissed with OK. hooks.json changes take effect
+  without restarting Antigravity (#2; research §4.2).
+- **Step 10 done** (2026-12-18): notice wording fixed test-first: `HookInstaller.Change.createdFile`, and the notice says
+  "Tether created it. Undo deletes it again" instead of promising a backup (1 new test, 1 expectation corrected; 194
+  pass; app builds). Docs were updated as each step landed (protocol §1-§4, ADR 0003, research §4.2, CLAUDE.md Commands,
+  register). **Next:** `/milestone-wrap`.

@@ -528,6 +528,8 @@ Recorded with `tether-hook antigravity --record` in all three products, running 
 - **Hook mechanics.** One top-level `"tether"` entry with `matcher: "*"` on tool events works in all three products;
   a command that prints nothing and exits 0 has no visible effect. Antigravity runs each hook with the agent process
   (`language_server` or `agy`) as the parent of `sh`.
+- **hooks.json is re-read live** (M5 manual check, 2026-12-18): hooks Tether installed while the products were open
+  worked without restarting them. In the CLI, `touch /tmp/…` again ran without an approval prompt.
 
 #### Speculation and untested ideas (clearly unconfirmed)
 *Items marked "M4:" were tested in the spike; see the section above.*

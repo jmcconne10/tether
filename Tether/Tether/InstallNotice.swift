@@ -52,7 +52,9 @@ private struct InstallNoticeView: View {
                 .font(.callout.monospaced())
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Your other settings and hooks weren't changed. The original file is backed up in ~/Library/Application Support/Tether/backups. You can uninstall from the menu at any time.")
+            Text(change.createdFile
+                 ? "The file didn't exist before, so Tether created it. Undo deletes it again. You can uninstall from the menu at any time."
+                 : "Your other settings and hooks weren't changed. The original file is backed up in ~/Library/Application Support/Tether/backups. You can uninstall from the menu at any time.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
