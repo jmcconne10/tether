@@ -13,8 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M4 (Antigravity spike) is in progress** on branch
-  `m4-antigravity-spike`; see `.claude/plans/2026-12-18-m4-antigravity-spike.md`. M1–M3 are merged into `main`.
+  without approval. Status: **M4 (Antigravity spike) is complete** on branch
+  `m4-antigravity-spike`; see the Handoff in `.claude/plans/2026-12-18-m4-antigravity-spike.md`.
+  The next step is milestone M5 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -101,15 +102,20 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
 files live at `.agents/hooks.json`):
 - Events: `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`.
   Payload fields are camelCase. Only `command` hooks are supported, with a default timeout of 30 s.
-- `Stop` with `fullyIdle: true` → finished. `terminationReason: "USER_CANCELED"` → interrupted.
-  `"ERROR"` → failed.
+- `Stop` with `fullyIdle: true` → finished; `fullyIdle: false` → work continues in the background (no alert yet).
+  `USER_CANCELED`/`ERROR` are documented but were never seen in M4: **cancel sends no hook at all**, so a
+  cancelled turn stays working until the next event or the idle timeout.
+- App versions before 2.38 send no `hookEventName`, so each hook command passes `--event <name>`. Resuming a
+  conversation sends no `SessionStart`.
 - `PreToolUse` with `toolCall.name == "ask_question"` → needs input.
 - **No hook fires when the agent is waiting for approval.** Tether infers it with a heuristic that is
-  **on by default** (decided): a `PreToolUse` with no matching `PostToolUse` after a threshold. The M4 spike
-  sets the threshold from real timings. The inferred event carries `attention.confidence: "inferred"`, the UI
+  **on by default** (decided): a `PreToolUse` followed by no event at all in that conversation for
+  `args.WaitMsBeforeAsync` + 1 s (fallback 11 s; ADR 0003). A deny sends no `PostToolUse`, so any later event
+  clears it. The inferred event carries `attention.confidence: "inferred"`, the UI
   labels it as a guess ("probably waiting for approval"), and a setting turns it off.
-- Which product fired the hook (App, IDE or CLI) is visible from the `transcriptPath` prefix
-  (`~/.gemini/antigravity`, `antigravity-ide`, `antigravity-cli`).
+- Which product fired the hook comes from `host.process_chain`: `language_server` < `Antigravity` (App),
+  `agy` < `Antigravity IDE Helper (Plugin)` (IDE), `agy` < a shell (CLI; `-p` = headless). `transcriptPath`
+  can't tell the App from the IDE: both use `~/.gemini/antigravity/`.
 - Bundle IDs are `com.google.antigravity` and `com.google.antigravity-ide`. The URL schemes are
   `antigravity://` and `antigravity-ide://`, but their routes are undocumented.
 - **Malformed `hooks.json` is rejected entirely**, which silently disables all of the user's hooks.
@@ -200,5 +206,8 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
   records the state; deleting that file makes the next launch a first install).
 - **Send a test event:** `echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
   (a bare payload needs `session_id`; real hooks run `Tether.app/Contents/Helpers/tether-hook claude-code`)
+- **Record a new agent's payloads:** a hook command ending in `tether-hook <agent> --record --event <name>` writes each
+  payload to `~/Library/Application Support/Tether/recordings/<agent>/<ms>-<pid>-<event>.json` (no app needed). Raw
+  recordings hold prompts: scrub before copying into `Fixtures/` (M4 plan, step 5).
 - **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
   (use the full path: in zsh, `log` is a shell builtin).

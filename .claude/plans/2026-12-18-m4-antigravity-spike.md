@@ -217,4 +217,60 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   no hooks file) and `~/tether-probe` deleted. The live `recordings/antigravity/` folder is empty; copies of the three
   runs are in the session scratchpad (`m4/app-run`, `ide-run`, `cli-run`), which a reboot clears. The M2 Claude
   recordings are still in `recordings/` (carried over from M3's handoff).
-- **Next:** `/milestone-wrap`.
+- **Wrapped** 2026-12-18 (Handoff below).
+
+## Handoff (2026-12-18)
+
+**State:** Antigravity's hooks are understood from real recordings in the App (2.41.3), the IDE (2.10.0, via its bundled
+`agy`) and the CLI (1.6.0). The facts are in `docs/research.md` §4.2 ("Verified in the M4 spike"), the validated mapping in
+`docs/protocol.md` §4, the approval-wait rule in ADR 0003, and 19 scrubbed fixtures in `Fixtures/antigravity/`.
+`tether-hook <agent> --record [--event <name>]` stays as a dev tool. 129 tests pass and the app builds. No Antigravity
+hooks are installed.
+
+**"Done when" check:**
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Fixtures saved | Met | 19 files in `Fixtures/antigravity/`, owner reviewed; `AntigravityFixtureTests` pass (129 tests, 2026-12-18) |
+| §4.2 and `docs/protocol.md` §4 updated with facts | Met | Commit `fe792ab` |
+| Decision on the approval-wait approach | Met | Owner chose option A (WaitMsBeforeAsync + 1 s, fallback 11 s); ADR 0003 "Threshold" |
+
+**Open issues:**
+- `USER_CANCELED` and `ERROR` were never observed; cancel sends **no hook at all**. A cancelled turn stays *working* until
+  the next event or the idle timeout. M5 should pick an idle timeout with this in mind.
+- App versions before 2.38 send no `hookEventName`. The hook command must pass `--event <name>`, and the app needs it in
+  the envelope: an optional field in `docs/protocol.md` §1 (M5 designs it; the helper passes it through uninterpreted).
+- Parent/subagent "finished": the parent's last `Stop` was fullyIdle true in 2 of 3 runs; in the App run it stayed false
+  while the child's final Stop was true. M5 should treat the root as finished when it and its children have all stopped
+  with fullyIdle true, or simply alert per conversation and roll up.
+- Not recorded: the App 2.9.1 payload shape (deleted before the auto-update was understood), a headless `agy -p` fixture
+  (the process chain was seen in the smoke test: `agy` with `-p`), `sleep 15` in the CLI (skipped).
+- Whether hooks.json is re-read live wasn't isolated: the owner restarted the App and IDE before each run.
+- Raw recordings: copies of the three runs are only in the session scratchpad (cleared on reboot). The M2 Claude
+  recordings are still in `~/Library/Application Support/Tether/recordings/`; delete when no longer useful.
+- `~/.gemini/config/` now has a `node_modules` folder that Tether didn't create (seen at cleanup); leave it alone.
+- Carried from M3: path repair on a real app move is unverified; backups aren't pruned; one socket connection at a time
+  (→ M9); the branch isn't pushed.
+
+**Deferred:**
+- `AntigravityAdapter`, the `"tether"` hooks.json installer (reuse `OrderedJSON`, `ConfigFileStore`, `InstallStateStore`,
+  the `ClaudeHookConfig` reconcile approach), the inferred-approval timer and its on/off setting → **M5**.
+- Product labels (App / IDE / CLI from the process chain) in the UI → M5 for the data, M6 for display.
+
+**Tried and abandoned:**
+- Telling App from IDE by `transcriptPath`: both use `~/.gemini/antigravity/`. Use the process chain.
+- Using `args.BypassSandbox: true` as proof of an approval prompt: the CLI ran such commands without asking.
+- A fixed 6 s threshold: false alarms on 6-10 s commands.
+
+**Next:** start the next session with `/milestone-start`, which finds M5 in the §8 table and reads this handoff.
+
+**Starter prompt for M5** (fallback):
+
+```
+Start milestone M5 from docs/research.md §8 ("Antigravity adapter + installer"). Read CLAUDE.md, the §8 M5 row,
+docs/research.md §4.2 (especially "Verified in the M4 spike"), docs/protocol.md §1 and §4, docs/adr/ (especially 0003),
+the fixtures in TetherCore/Tests/TetherCoreTests/Fixtures/antigravity/, and the Handoff section of
+.claude/plans/2026-12-18-m4-antigravity-spike.md first. Plan before writing any code: give me the plan, save it to
+.claude/plans/, and wait for my approval. Work on a new branch off main (merge m4-antigravity-spike first if it isn't
+merged yet).
+```
