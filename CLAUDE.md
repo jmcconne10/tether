@@ -100,6 +100,9 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
 
 **Antigravity** (one global file `~/.gemini/config/hooks.json` shared by the App, the IDE and the `agy` CLI; workspace
 files live at `.agents/hooks.json`):
+- **`docs/antigravity-decisions.md`** lists every Tether choice that depends on Antigravity's current behavior, with its
+  type, reason, how to re-check it and its status. Re-check it when Antigravity updates, and keep each entry's Status
+  current when work lands.
 - Events: `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`.
   Payload fields are camelCase. Only `command` hooks are supported, with a default timeout of 30 s.
 - `Stop` with `fullyIdle: true` → finished; `fullyIdle: false` → work continues in the background (no alert yet).

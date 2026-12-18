@@ -137,6 +137,8 @@ App (`Tether/Tether/`, verified by hand):
   "probably waiting for approval", inference toggle, per-agent hooks sections).
 
 Docs:
+- `docs/antigravity-decisions.md` (new, owner request 2026-12-18): one entry per Antigravity-dependent decision (type,
+  reason, how to re-check, status). Update each entry's Status as its step lands.
 - `docs/protocol.md`: §1 `hook_event`; §2 `tool.infer_approval_after_ms`; §3 inferred state, roll-up, Antigravity
   cleanup; §4 drop "M5 adds" wording.
 - `docs/research.md` §4.2: whether hooks.json is re-read live (step 9).
@@ -196,3 +198,6 @@ Docs:
   `PayloadRecorder.safeName`; left out when empty), and `Envelope.hookEvent` decodes it. 1 new parameterized test,
   130 pass. Protocol §1 schema and the §4 note updated. Stray `PayloadRecorder.swift.new` deleted.
   **Next:** step 2, `AntigravityAdapter`.
+- **Added** (owner request, mid step 2): `docs/antigravity-decisions.md`, a register of every decision that depends
+  on Antigravity's behavior, for re-checking after Antigravity updates; linked from CLAUDE.md.
+- **Step 2 in progress:** kind mapping slice green (131 tests).
