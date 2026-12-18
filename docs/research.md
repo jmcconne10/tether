@@ -372,6 +372,18 @@ Source: [hooks reference](https://code.claude.com/docs/en/hooks).
     apart for a one-word `claude -p` reply. Headless runs fire these hooks too.
   - Hooks added to `settings.json` mid-session fired in the already-running interactive session, which
     confirms the file-watcher behavior above.
+- **Observed in M2** (2026-12-17, Claude Code 2.1.345–2.1.346, from payloads recorded with `scripts/dev-hook.sh`;
+  details and the resulting mapping rules are in [`docs/protocol.md`](protocol.md) §4):
+  - An internal `SubagentStop` (empty `agent_type`, no matching `SubagentStart`) arrives about 1 s after every
+    `Stop`. Real subagents run inside the `Agent` tool and send their own `agent_id`.
+  - `AskUserQuestion` goes through the permission flow: `PreToolUse`, then `PermissionRequest` for that tool,
+    then a generic `Notification` `permission_prompt` ("Claude needs your permission") about 6 s later.
+  - `permission_prompt` follows an unanswered `PermissionRequest` after about 6 s. `idle_prompt` comes 60 s
+    after `Stop`. `PermissionRequest` has no `tool_use_id`.
+  - In `auto` permission mode Claude rarely prompts, so `PermissionRequest` may never fire.
+  - Hooks run through a shell, and the hook's ancestor chain reaches the `claude` process (`$PPID` of an
+    `exec`'d script), which gives Tether a PID for the `kill(pid, 0)` liveness check.
+  - `StopFailure` (API errors) wasn't observed; its fixture follows the hooks docs.
 
 ### 4.2 Google Antigravity
 
@@ -539,7 +551,7 @@ Sources: [Hooks](https://antigravity.google/docs/hooks/), [ACP](https://antigrav
 | `tether-hook` | Tiny CLI, embedded in `Tether.app/Contents/MacOS/` or `Contents/Helpers/`. Reads stdin and adds host info: its parent process chain (PID, name, bundle ID if any), TTY, and environment hints (`TERM_PROGRAM`, `TERM_SESSION_ID`, `ITERM_SESSION_ID`, `TMUX`, `TMUX_PANE`, `CLAUDE_CONFIG_DIR`). Sends an **envelope** to the socket, half-closes, and waits for a reply **only until the app closes the connection** (the app closes immediately for non-blocking events). Caps its wait with `--max-wait`. Prints whatever reply it gets and always exits 0. No agent-specific logic. |
 | `SocketListener` | Owns `~/Library/Application Support/Tether/tether.sock` (dir 0700, socket 0600). Verifies the peer UID, reads one envelope per connection, and keeps blocking connections in a `PendingRequests` table keyed by Tether's own request ID. **Decided in M1: BSD sockets with a `DispatchSource`** (`TetherCore/Sources/TetherCore/SocketListener.swift`). The peer-UID check needs the raw file descriptor for `getpeereid()`, and we found no public way to get one from Network.framework's `NWConnection`. |
 | `AgentAdapter` (protocol) | One per agent. `normalize(envelope) → [TetherEvent]`, `render(decision, for: request) → stdout bytes`, `installer`, `capabilities` (can approve? has session-end?). Adding an agent = one adapter + one installer. |
-| `SessionStore` (`@MainActor`, `@Observable`) | Applies events to per-session state (§7.3). Runs liveness and idle sweeps. Single source of truth for UI. |
+| `SessionStore` (`@MainActor`, `@Observable`) | Applies events to per-session state (`docs/protocol.md` §3). Runs liveness and idle sweeps. Single source of truth for UI. |
 | `Installer` (per agent) | Consent-based install/uninstall of hook entries with the safety rules in `CLAUDE.md` (refuse unparseable, backup, atomic, symlink-aware, idempotent, prune only ours). |
 | `AttentionController` | Decides when to alert: notch animation, sound, optional system banner. Applies suppression (frontmost terminal, cooldown, headless). |
 | `JumpService` | Focuses the session's host: process-tree walk → `NSRunningApplication.activate()`, then refinements (AppleScript tab by TTY for Terminal/iTerm2, `tmux select-pane`, editor CLI for VS Code-family, Antigravity by bundle ID). |
@@ -553,189 +565,8 @@ Claude Code or Antigravity schema change is fixed by an app update alone.
 
 ## 7. Event protocol, version 1
 
-There are two layers:
-- The **envelope** is what `tether-hook` sends, with the raw agent payload untouched.
-- The **TetherEvent** is the normalized form that adapters produce and the rest of the app consumes.
-
-Third-party agents can also send TetherEvents directly (`"payload_format": "tether"`), which skips the adapter.
-That's how new agents can be added without changing Tether.
-
-### 7.1 Envelope (helper → app)
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jmcconne10/tether/schemas/envelope-v1.json",
-  "title": "Tether hook envelope v1",
-  "type": "object",
-  "required": ["v", "agent", "received_at", "payload"],
-  "additionalProperties": false,
-  "properties": {
-    "v": { "const": 1 },
-    "agent": { "type": "string", "pattern": "^[a-z0-9-]+$", "examples": ["claude-code", "antigravity"] },
-    "payload_format": { "enum": ["native", "tether"], "default": "native" },
-    "received_at": { "type": "string", "format": "date-time" },
-    "host": {
-      "type": "object",
-      "properties": {
-        "hook_pid": { "type": "integer" },
-        "process_chain": {
-          "type": "array",
-          "description": "Ancestors of the hook process, nearest first, capped at ~12.",
-          "items": {
-            "type": "object",
-            "required": ["pid", "name"],
-            "properties": {
-              "pid": { "type": "integer" },
-              "name": { "type": "string" },
-              "bundle_id": { "type": "string" }
-            }
-          }
-        },
-        "tty": { "type": "string" },
-        "env": {
-          "type": "object",
-          "description": "Allow-listed variables only, never the full environment.",
-          "additionalProperties": { "type": "string" }
-        }
-      }
-    },
-    "payload": { "type": "object", "description": "The agent's stdin JSON, unmodified (or a TetherEvent if payload_format is tether)." }
-  }
-}
-```
-
-### 7.2 TetherEvent (normalized)
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jmcconne10/tether/schemas/event-v1.json",
-  "title": "TetherEvent v1",
-  "type": "object",
-  "required": ["v", "id", "time", "agent", "session", "kind"],
-  "properties": {
-    "v": { "const": 1 },
-    "id": { "type": "string", "format": "uuid" },
-    "time": { "type": "string", "format": "date-time" },
-    "agent": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-    "product": { "type": "string", "description": "Optional sub-product, e.g. antigravity-app | antigravity-ide | antigravity-cli." },
-    "session": {
-      "type": "object",
-      "required": ["id"],
-      "properties": {
-        "id": { "type": "string", "description": "Agent-native session id (Claude session_id, Antigravity conversationId)." },
-        "parent_id": { "type": "string", "description": "Root/parent session for subagents (Antigravity rootConversationId)." },
-        "subagent_id": { "type": "string", "description": "Claude agent_id when the event comes from inside a subagent." },
-        "cwd": { "type": "string" },
-        "workspace_paths": { "type": "array", "items": { "type": "string" } },
-        "transcript_path": { "type": "string" },
-        "title": { "type": "string" },
-        "interactive": { "type": "boolean", "default": true }
-      }
-    },
-    "kind": {
-      "enum": [
-        "session.started", "turn.started", "tool.started", "tool.finished",
-        "attention.permission", "attention.input",
-        "turn.finished", "turn.interrupted", "turn.failed", "session.ended"
-      ]
-    },
-    "tool": {
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "id": { "type": "string" },
-        "summary": { "type": "string", "maxLength": 200, "description": "Short human-readable input, e.g. the command or file name." },
-        "error": { "type": "string" }
-      }
-    },
-    "attention": {
-      "type": "object",
-      "properties": {
-        "reason": { "enum": ["permission", "question", "idle", "elicitation", "other"] },
-        "message": { "type": "string" },
-        "confidence": { "enum": ["reported", "inferred"], "description": "inferred = heuristic (e.g. Antigravity approval wait); UI must show it as such." }
-      }
-    },
-    "outcome": {
-      "type": "object",
-      "properties": {
-        "reason": { "type": "string", "description": "Agent's own reason, e.g. USER_CANCELED, prompt_input_exit." },
-        "error": { "type": "string" },
-        "background_work": { "type": "boolean", "description": "true if the agent stopped but background tasks still run (Antigravity fullyIdle=false)." }
-      }
-    },
-    "request": {
-      "type": "object",
-      "description": "Present when the hook is waiting for a decision.",
-      "required": ["id", "options"],
-      "properties": {
-        "id": { "type": "string" },
-        "options": { "type": "array", "items": { "enum": ["allow", "allow_always", "deny"] } },
-        "expires_at": { "type": "string", "format": "date-time" }
-      }
-    },
-    "host": { "$ref": "envelope-v1.json#/properties/host" },
-    "raw": { "type": "object", "description": "Original payload, kept for debugging; never logged above debug level." }
-  }
-}
-```
-
-### 7.3 Decision (app → helper), and session state
-
-Inside the app, a decision is `{ "v": 1, "request_id": "…", "decision": "allow" | "allow_always" | "deny" | "defer", "message": "…" }`.
-The adapter renders it into the agent's own output format before the app writes it to the socket. `defer`
-(or a timeout) means "write nothing", so the agent shows its native prompt.
-
-Session states and transitions (derived in `SessionStore`):
-
-| Event kind | → State | Alert? |
-|---|---|---|
-| `session.started` | `idle` | no |
-| `turn.started`, `tool.started`, `tool.finished` | `working` | no (clears earlier alerts) |
-| `attention.permission` | `needsPermission` | **yes** |
-| `attention.input` | `needsInput` | **yes** |
-| `turn.finished` | `finished` (until seen or dismissed, then `idle`) | **yes**, unless `background_work` |
-| `turn.interrupted` | `idle` | no (the user did it) |
-| `turn.failed` | `finished` with error | **yes** |
-| `session.ended`, dead process, idle timeout | removed | no |
-
-### 7.4 Adapter mappings
-
-**Claude Code → TetherEvent**
-
-| Claude hook | TetherEvent |
-|---|---|
-| `SessionStart` | `session.started` |
-| `UserPromptSubmit` | `turn.started` |
-| `PreToolUse` / `PostToolUse` / `PostToolUseFailure` | `tool.started` / `tool.finished` (with `tool.error`) |
-| `PermissionRequest` (interactive) | `attention.permission` + `request` (blocking; reply rendered as `hookSpecificOutput.decision`) |
-| `Notification` `permission_prompt` | ignored when a `PermissionRequest` is pending, else `attention.permission` |
-| `Notification` `idle_prompt` / `agent_needs_input` / `elicitation_dialog` | `attention.input` |
-| `Stop` | `turn.finished` (`background_work` from `background_tasks`) |
-| `StopFailure` | `turn.failed` |
-| `Interrupt` | `turn.interrupted` |
-| `SubagentStart` / `SubagentStop` | `tool.started` / `tool.finished` on the parent (no alert) |
-| `SessionEnd` | `session.ended` |
-
-**Antigravity → TetherEvent** *(to be validated in the M4 spike)*
-
-| Antigravity hook | TetherEvent |
-|---|---|
-| `SessionStart` | `session.started` |
-| `PreInvocation` (first after a new `lastUserInput`) | `turn.started` |
-| `PreToolUse` with `toolCall.name == "ask_question"` | `attention.input` (`confidence: reported`) |
-| `PreToolUse` (other) | `tool.started`; an approval-wait heuristic may later emit `attention.permission` (`confidence: inferred`) |
-| `PostToolUse` | `tool.finished` (clears any inferred approval wait) |
-| `Stop` with `fullyIdle: true`, reason `NO_TOOL_CALL` etc. | `turn.finished` |
-| `Stop` with `fullyIdle: false` | `turn.finished` with `background_work: true` (no alert yet) |
-| `Stop` with `terminationReason: USER_CANCELED` | `turn.interrupted` |
-| `Stop` with `terminationReason: ERROR` | `turn.failed` |
-| *(no hook)* | `session.ended` via idle timeout |
-
-`session.parent_id = rootConversationId` when it differs from `conversationId`. Subagent conversations roll up
-into their root in the UI.
+Moved to [`docs/protocol.md`](protocol.md) in M2, which is now the source of truth for the envelope,
+`TetherEvent`, session states and per-agent mappings.
 
 ---
 
@@ -743,19 +574,19 @@ into their root in the UI.
 
 Each milestone is reviewed before the next begins. Every one ends with something runnable.
 
-| # | Milestone | Done when | You'll learn |
-|---|---|---|---|
-| **M1** | **Menu bar heartbeat.** A SwiftUI `MenuBarExtra` app (no Dock icon) listening on the Unix socket. Hooks are added *by hand* to `~/.claude/settings.json` for `UserPromptSubmit` and `Stop` using macOS's built-in `nc -U "<socket>"`, which pipes the hook's stdin JSON straight to the socket. The icon shows idle / working / done. No installer, helper, notch or persistence. | Type a prompt in Claude Code and the icon changes to *working*. When Claude finishes it changes to *done*. Quitting Tether doesn't disturb Claude. | Xcode project setup, the SwiftUI app lifecycle, `LSUIElement`, `@Observable`, `@MainActor`, a Unix socket listener, `Codable` JSON |
-| M2 | **Protocol + Claude adapter + many sessions.** `TetherEvent`, the Claude adapter, `SessionStore` with the §7.3 state table, a session list in the menu (project name, state, age), and liveness and idle cleanup. Unit tests from recorded payload fixtures. | Two Claude sessions in different folders show separately and correctly. Closing one removes it. Tests pass. | Swift enums with associated values, protocols, Swift Testing (`@Test`, `#expect`), dependency injection |
-| M3 | **`tether-hook` helper + Claude installer.** Build the helper as a second target embedded in the app. Auto-install on first launch, then a notice with Undo (decision 2). Backup, safe install and uninstall, version gating, and "don't reinstall after undo". | Fresh install → hooks installed → notice shows the change → works. Undo restores settings.json exactly, and a relaunch doesn't reinstall. Malformed-file and symlink tests pass. | Multi-target Xcode projects, embedding binaries, file system APIs, atomic writes |
-| M4 | **Antigravity spike (research code, thrown away).** A logging-only `tether-hook antigravity --record` in `~/.gemini/config/hooks.json`. Collect real payloads from the App, IDE and CLI, and confirm `fullyIdle`, `USER_CANCELED`, `ask_question`, `rootConversationId`, the version gates and product detection. Measure the PreToolUse→PostToolUse gap on commands that prompt versus ones that auto-run. | Fixtures saved, §4.2 and §7.4 updated with facts, and a decision made on the approval-wait approach. | How Antigravity behaves in practice |
-| M5 | **Antigravity adapter + installer.** Manages a `"tether"` entry in hooks.json, with even stricter validation (a malformed file disables all hooks). Includes the inferred approval-wait alert, on by default and labeled as a guess (decision 3). | Antigravity App, IDE and CLI sessions appear alongside Claude sessions, with *finished*, *needs input* and *probably waiting for approval* alerts. | Reusing the adapter pattern, timers |
-| M6 | **Notch UI.** `NSPanel` overlay with a collapsed indicator (count and color of sessions needing you), expanded list on hover or click, click-through elsewhere, no-notch pill, display picker, rebuild on screen changes. The menu bar item stays. | Works on the built-in display, on an external display and with the lid closed. | AppKit windows, levels, hit-testing, tracking areas, SwiftUI animation |
-| M7 | **Alerts.** Sounds with suppression rules, optional system notifications (`UNUserNotificationCenter`), per-agent toggles. | One chime per attention event, none when you're already looking at that terminal. | User Notifications framework, `NSWorkspace` frontmost-app checks |
-| M8 | **Jump back.** Activate the host app for both agents. Tab-level for Terminal and iTerm2 (AppleScript by TTY) and tmux. Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
-| M9 | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
-| M10 | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
-| Later | Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
+| # | Status | Milestone | Done when | You'll learn |
+|---|---|---|---|---|
+| **M1** | Done ([plan](../.claude/plans/2026-12-13-m1-menu-bar-heartbeat.md)) | **Menu bar heartbeat.** A SwiftUI `MenuBarExtra` app (no Dock icon) listening on the Unix socket. Hooks are added *by hand* to `~/.claude/settings.json` for `UserPromptSubmit` and `Stop` using macOS's built-in `nc -U "<socket>"`, which pipes the hook's stdin JSON straight to the socket. The icon shows idle / working / done. No installer, helper, notch or persistence. | Type a prompt in Claude Code and the icon changes to *working*. When Claude finishes it changes to *done*. Quitting Tether doesn't disturb Claude. | Xcode project setup, the SwiftUI app lifecycle, `LSUIElement`, `@Observable`, `@MainActor`, a Unix socket listener, `Codable` JSON |
+| M2 | Done ([plan](../.claude/plans/2026-12-16-m2-protocol-claude-sessions.md)) | **Protocol + Claude adapter + many sessions.** `TetherEvent`, the Claude adapter, `SessionStore` with the state table in `docs/protocol.md`, a session list in the menu (project name, state, age), and liveness and idle cleanup. Unit tests from recorded payload fixtures. | Two Claude sessions in different folders show separately and correctly. Closing one removes it. Tests pass. | Swift enums with associated values, protocols, Swift Testing (`@Test`, `#expect`), dependency injection |
+| M3 | Not started | **`tether-hook` helper + Claude installer.** Build the helper as a second target embedded in the app. Auto-install on first launch, then a notice with Undo (decision 2). Backup, safe install and uninstall, version gating, and "don't reinstall after undo". | Fresh install → hooks installed → notice shows the change → works. Undo restores settings.json exactly, and a relaunch doesn't reinstall. Malformed-file and symlink tests pass. | Multi-target Xcode projects, embedding binaries, file system APIs, atomic writes |
+| M4 | Not started | **Antigravity spike (research code, thrown away).** A logging-only `tether-hook antigravity --record` in `~/.gemini/config/hooks.json`. Collect real payloads from the App, IDE and CLI, and confirm `fullyIdle`, `USER_CANCELED`, `ask_question`, `rootConversationId`, the version gates and product detection. Measure the PreToolUse→PostToolUse gap on commands that prompt versus ones that auto-run. | Fixtures saved, §4.2 and `docs/protocol.md` §4 updated with facts, and a decision made on the approval-wait approach. | How Antigravity behaves in practice |
+| M5 | Not started | **Antigravity adapter + installer.** Manages a `"tether"` entry in hooks.json, with even stricter validation (a malformed file disables all hooks). Includes the inferred approval-wait alert, on by default and labeled as a guess (decision 3). | Antigravity App, IDE and CLI sessions appear alongside Claude sessions, with *finished*, *needs input* and *probably waiting for approval* alerts. | Reusing the adapter pattern, timers |
+| M6 | Not started | **Notch UI.** `NSPanel` overlay with a collapsed indicator (count and color of sessions needing you), expanded list on hover or click, click-through elsewhere, no-notch pill, display picker, rebuild on screen changes. The menu bar item stays. | Works on the built-in display, on an external display and with the lid closed. | AppKit windows, levels, hit-testing, tracking areas, SwiftUI animation |
+| M7 | Not started | **Alerts.** Sounds with suppression rules, optional system notifications (`UNUserNotificationCenter`), per-agent toggles. | One chime per attention event, none when you're already looking at that terminal. | User Notifications framework, `NSWorkspace` frontmost-app checks |
+| M8 | Not started | **Jump back.** Activate the host app for both agents. Tab-level for Terminal and iTerm2 (AppleScript by TTY) and tmux. Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
+| M9 | Not started | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
+| M10 | Not started | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
+| Later |  | Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
 
 **M1 in detail** (the first thing we'll build after your review):
 1. Create an Xcode macOS App project named Tether (SwiftUI, Swift, macOS 26 deployment target, bundle ID

@@ -1,0 +1,234 @@
+# Tether event protocol, version 1
+
+This is the source of truth for how hook events reach Tether and how they're normalized. It replaces
+`docs/research.md` §7 (moved here in M2). Agent facts behind the mappings are in `docs/research.md` §4.
+
+Data flow:
+
+```
+agent hook ─stdin JSON─▶ tether-hook (M3; scripts/dev-hook.sh until then)
+           ─envelope─▶ Unix socket ─▶ HookPipeline ─▶ <Agent>Adapter ─TetherEvent─▶ SessionStore ─▶ UI
+```
+
+There are two layers:
+- The **envelope** is what `tether-hook` sends, with the raw agent payload untouched.
+- The **TetherEvent** is the normalized form that adapters produce and the rest of the app consumes.
+
+Third-party agents can also send TetherEvents directly (`"payload_format": "tether"`), which skips the adapter.
+That's how new agents can be added without changing Tether. *(Not implemented yet: planned with the public
+protocol, after M10. The app currently drops `tether`-format envelopes.)*
+
+## 1. Envelope (helper → app)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jmcconne10/tether/schemas/envelope-v1.json",
+  "title": "Tether hook envelope v1",
+  "type": "object",
+  "required": ["v", "agent", "received_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "agent": { "type": "string", "pattern": "^[a-z0-9-]+$", "examples": ["claude-code", "antigravity"] },
+    "payload_format": { "enum": ["native", "tether"], "default": "native" },
+    "received_at": { "type": "string", "format": "date-time" },
+    "host": {
+      "type": "object",
+      "properties": {
+        "hook_pid": { "type": "integer" },
+        "process_chain": {
+          "type": "array",
+          "description": "Ancestors of the hook process, nearest first, capped at ~12.",
+          "items": {
+            "type": "object",
+            "required": ["pid", "name"],
+            "properties": {
+              "pid": { "type": "integer" },
+              "name": { "type": "string" },
+              "bundle_id": { "type": "string" }
+            }
+          }
+        },
+        "tty": { "type": "string" },
+        "env": {
+          "type": "object",
+          "description": "Allow-listed variables only, never the full environment.",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "payload": { "type": "object", "description": "The agent's stdin JSON, unmodified (or a TetherEvent if payload_format is tether)." }
+  }
+}
+```
+
+**Bare payloads.** A message that isn't an envelope (no `v` and `agent` keys) is treated as a native
+`claude-code` payload with no `host`. That keeps the hand test `echo '{"hook_event_name":"Stop",…}' | nc -U …`
+working. Sessions from bare payloads have no known PID, so only the idle timeout cleans them up.
+
+**Agent PID.** `host.process_chain` lists the hook's ancestors, nearest first. Agents run hooks through a shell,
+so the agent's PID is the **first entry whose `name` isn't a shell** (`sh`, `bash`, `zsh`, `dash`, `fish`).
+`SessionStore` uses it for the liveness check.
+
+## 2. TetherEvent (normalized)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jmcconne10/tether/schemas/event-v1.json",
+  "title": "TetherEvent v1",
+  "type": "object",
+  "required": ["v", "id", "time", "agent", "session", "kind"],
+  "properties": {
+    "v": { "const": 1 },
+    "id": { "type": "string", "format": "uuid" },
+    "time": { "type": "string", "format": "date-time" },
+    "agent": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "product": { "type": "string", "description": "Optional sub-product, e.g. antigravity-app | antigravity-ide | antigravity-cli." },
+    "session": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "Agent-native session id (Claude session_id, Antigravity conversationId)." },
+        "parent_id": { "type": "string", "description": "Root/parent session for subagents (Antigravity rootConversationId)." },
+        "subagent_id": { "type": "string", "description": "Claude agent_id when the event comes from inside a subagent." },
+        "cwd": { "type": "string" },
+        "workspace_paths": { "type": "array", "items": { "type": "string" } },
+        "transcript_path": { "type": "string" },
+        "title": { "type": "string" },
+        "interactive": { "type": "boolean", "default": true }
+      }
+    },
+    "kind": {
+      "enum": [
+        "session.started", "turn.started", "tool.started", "tool.finished",
+        "attention.permission", "attention.input",
+        "turn.finished", "turn.interrupted", "turn.failed", "session.ended"
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "id": { "type": "string" },
+        "summary": { "type": "string", "maxLength": 200, "description": "Short human-readable input, e.g. the command or file name." },
+        "error": { "type": "string" }
+      }
+    },
+    "attention": {
+      "type": "object",
+      "properties": {
+        "reason": { "enum": ["permission", "question", "idle", "elicitation", "other"] },
+        "message": { "type": "string" },
+        "confidence": { "enum": ["reported", "inferred"], "description": "inferred = heuristic (e.g. Antigravity approval wait); UI must show it as such." }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "properties": {
+        "reason": { "type": "string", "description": "Agent's own reason, e.g. USER_CANCELED, prompt_input_exit." },
+        "error": { "type": "string" },
+        "background_work": { "type": "boolean", "description": "true if the agent stopped but background tasks still run (Antigravity fullyIdle=false)." }
+      }
+    },
+    "request": {
+      "type": "object",
+      "description": "Present when the hook is waiting for a decision.",
+      "required": ["id", "options"],
+      "properties": {
+        "id": { "type": "string" },
+        "options": { "type": "array", "items": { "enum": ["allow", "allow_always", "deny"] } },
+        "expires_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "host": { "$ref": "envelope-v1.json#/properties/host" },
+    "raw": { "type": "object", "description": "Original payload, kept for debugging; never logged above debug level." }
+  }
+}
+```
+
+## 3. Decision (app → helper), and session state
+
+Inside the app, a decision is `{ "v": 1, "request_id": "…", "decision": "allow" | "allow_always" | "deny" | "defer", "message": "…" }`.
+The adapter renders it into the agent's own output format before the app writes it to the socket. `defer`
+(or a timeout) means "write nothing", so the agent shows its native prompt.
+
+Session states and transitions (derived in `SessionStore`):
+
+| Event kind | → State | Alert? |
+|---|---|---|
+| `session.started` | `idle` | no |
+| `turn.started`, `tool.started`, `tool.finished` | `working` | no (clears earlier alerts) |
+| `attention.permission` | `needsPermission`, except with no `tool` while `needsInput` (no change) | **yes** |
+| `attention.input` | `needsInput` | **yes**, except reason `idle` while `finished` or `idle` (no change) |
+| `turn.finished` | `finished` (until seen or dismissed, then `idle`); stays `working` if `background_work` | **yes**, unless `background_work` |
+| `turn.interrupted` | `idle` | no (the user did it) |
+| `turn.failed` | `finished` with error (`outcome.error`, else `outcome.reason`) | **yes** |
+| `session.ended`, dead process, idle timeout | removed | no |
+
+Why `idle` input is special: Claude's `idle_prompt` notification arrives about 60 s after a turn ends and means
+"waiting for your next prompt", which is what `finished` already says. Without the exception, a turn you
+marked as seen would come back as *needs input* a minute later.
+
+**Cleanup** (`SessionStore.sweep`, run every 15 s):
+- PID known and dead (`kill(pid, 0)` fails with anything but `EPERM`) → removed.
+- PID known and alive → kept, however long it's been quiet.
+- No PID → removed after 1 hour without events.
+
+## 4. Adapter mappings
+
+**Claude Code → TetherEvent**
+
+| Claude hook | TetherEvent |
+|---|---|
+| `SessionStart` | `session.started` |
+| `UserPromptSubmit` | `turn.started` |
+| `PreToolUse` / `PostToolUse` / `PostToolUseFailure` | `tool.started` / `tool.finished` (with `tool.error`) |
+| `PreToolUse` / `PermissionRequest` with `tool_name: AskUserQuestion` | `attention.input` (reason `question`) |
+| `PermissionRequest` | `attention.permission`. From M9, interactive sessions also get a `request` (blocking; reply rendered as `hookSpecificOutput.decision`) |
+| `Notification` `permission_prompt` | `attention.permission` (same state as `PermissionRequest`, so no "pending" tracking is needed) |
+| `Notification` `idle_prompt` / `agent_needs_input` / `elicitation_dialog` | `attention.input` |
+| `Stop` | `turn.finished` (`background_work` from `background_tasks`) |
+| `StopFailure` | `turn.failed` |
+| `Interrupt` | `turn.interrupted` |
+| `SubagentStart` / `SubagentStop` | **ignored** (see below) |
+| `SessionEnd` | `session.ended` |
+| anything else | ignored |
+
+Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
+- Subagent events are ignored because Claude Code sends an internal `SubagentStop` (empty `agent_type`, no
+  matching `SubagentStart`) about a second **after** every `Stop`. Mapping it to `tool.finished` would wipe the
+  *finished* alert. Real subagents run inside the parent's `Agent` tool, whose `PreToolUse`/`PostToolUse` already
+  mark the session as working. Events from inside a subagent carry `agent_id` and keep the parent's `session_id`.
+- A permission prompt sends `PermissionRequest` right after `PreToolUse`, then `Notification`
+  `permission_prompt` about 6 s later if it's still unanswered. Approving it leads to `PostToolUse`.
+- `idle_prompt` arrives 60 s after `Stop` when nothing is typed.
+- `auto` permission mode (`permission_mode: "auto"`) rarely prompts, so those sessions may never need permission.
+- `AskUserQuestion` goes through the permission flow: `PreToolUse`, then `PermissionRequest` (both with
+  `tool_name: "AskUserQuestion"`), then a generic `Notification` `permission_prompt` ("Claude needs your
+  permission", no tool) about 6 s later. The user is being asked a question, so Tether shows *needs input* and
+  doesn't let that tool-less notification turn it into *needs permission*.
+- `Interrupt` (Esc) carries `source: "user"`, `reason: "stop"`, `via: "terminal"`.
+- `PostToolUseFailure` carries `error` and `is_interrupt`.
+- `Stop` carries `background_tasks` (an array); a non-empty array sets `outcome.background_work`.
+- `StopFailure` (API errors) hasn't been observed; its fixture is built from the hooks docs.
+
+**Antigravity → TetherEvent** *(to be validated in the M4 spike)*
+
+| Antigravity hook | TetherEvent |
+|---|---|
+| `SessionStart` | `session.started` |
+| `PreInvocation` (first after a new `lastUserInput`) | `turn.started` |
+| `PreToolUse` with `toolCall.name == "ask_question"` | `attention.input` (`confidence: reported`) |
+| `PreToolUse` (other) | `tool.started`; an approval-wait heuristic may later emit `attention.permission` (`confidence: inferred`) |
+| `PostToolUse` | `tool.finished` (clears any inferred approval wait) |
+| `Stop` with `fullyIdle: true`, reason `NO_TOOL_CALL` etc. | `turn.finished` |
+| `Stop` with `fullyIdle: false` | `turn.finished` with `background_work: true` (no alert yet) |
+| `Stop` with `terminationReason: USER_CANCELED` | `turn.interrupted` |
+| `Stop` with `terminationReason: ERROR` | `turn.failed` |
+| *(no hook)* | `session.ended` via idle timeout |
+
+`session.parent_id = rootConversationId` when it differs from `conversationId`. Subagent conversations roll up
+into their root in the UI.
+

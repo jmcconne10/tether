@@ -15,6 +15,7 @@ let package = Package(
         // Tether's testable logic. Must not import AppKit or SwiftUI, so `swift test` stays fast
         // and runs without launching the app.
         .target(name: "TetherCore"),
-        .testTarget(name: "TetherCoreTests", dependencies: ["TetherCore"]),
+        // Fixtures/ holds recorded hook payloads; `.copy` keeps the folder structure (Fixtures/<agent>/…).
+        .testTarget(name: "TetherCoreTests", dependencies: ["TetherCore"], resources: [.copy("Fixtures")]),
     ]
 )

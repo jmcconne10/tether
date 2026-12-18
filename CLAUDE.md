@@ -7,17 +7,22 @@ as equally important as Claude Code, not as an afterthought.
 
 ## How to work in this repo
 
-- **This is a learning project.** The owner knows software and infrastructure well but is new to Swift
-  and macOS development. When you introduce a Swift or Apple concept (actors, `@Observable`, `NSPanel`,
-  entitlements, run loops, codesigning and so on), explain it briefly in your reply. Prefer small, readable
-  changes over clever ones. Never drop in large blocks of code without explaining how they work.
-- **Work in phases and milestones, and stop at each boundary for review.** Don't start the next milestone
-  without approval. Status: **M1 (menu bar heartbeat) is complete** on branch `m1-menu-bar-heartbeat`; see the Handoff in
-  `.claude/plans/2026-12-13-m1-menu-bar-heartbeat.md`. The next step is milestone M2 from `docs/research.md` §8.
+- **The owner knows software and infrastructure well but is new to Swift and macOS.** Explain a Swift or
+  Apple concept only when asked, or when it bears on a decision the owner has to make. Prefer small, readable
+  changes over clever ones.
+- **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
+  owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
+  outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
+  without approval. Status: **M2 (protocol, Claude adapter, many sessions) is complete** on branch
+  `m2-protocol-claude-sessions`; see the Handoff in `.claude/plans/2026-12-16-m2-protocol-claude-sessions.md`.
+  The next step is milestone M3 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
-- End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
-  rather than staying in the chat.
+- Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
+  starts the next milestone or resumes the one in progress. End each milestone with `/milestone-wrap`, which
+  marks it Done there, so conclusions land in files rather than staying in the chat.
+- Keep the **Progress** section of the milestone's plan current after every step (what's done, what's next,
+  deviations from the plan). It's how a fresh session resumes a milestone that's in progress.
 
 ## Reference projects and licensing (strict)
 
@@ -68,8 +73,8 @@ output format. Adding an agent means adding an adapter and an installer, with no
   `attention.permission`, `attention.input`, `turn.finished`, `turn.interrupted`, `turn.failed`,
   `session.ended`.
 - Keep the raw payload on the event (`raw`) for debugging, and test with recorded payload fixtures.
-- The full JSON Schema and the per-agent mapping tables are in `docs/research.md` §7. They move to
-  `docs/protocol.md`, which then becomes the source of truth, when the protocol is implemented (M2).
+- The full JSON Schema, the state table and the per-agent mapping tables are in `docs/protocol.md`, the source
+  of truth (moved from `docs/research.md` §7 in M2).
 
 ### 4. Session state is derived in the app
 States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but not yet seen), `ended`.
@@ -85,6 +90,10 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
   (`idle_prompt`, `agent_needs_input`, …) → needs input. `Stop` → finished. `StopFailure` → failed.
   `Interrupt` → interrupted. `SessionEnd` → ended.
 - Older Claude Code versions reject unknown hook event names, so gate newer events on `claude --version`.
+- Quirks (recorded Dec 2026, details in `docs/protocol.md` §4): `AskUserQuestion` arrives as `PreToolUse` +
+  `PermissionRequest` + a tool-less `permission_prompt`, so treat it as needs input. Ignore
+  `SubagentStart`/`SubagentStop`: an internal `SubagentStop` follows every `Stop`. `idle_prompt` doesn't
+  re-alert a finished session.
 
 **Antigravity** (one global file `~/.gemini/config/hooks.json` shared by the App, the IDE and the `agy` CLI; workspace
 files live at `.agents/hooks.json`):
@@ -174,6 +183,7 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
 
 - **Run:** ⌘R in Xcode, or `open` the built `Tether.app` from DerivedData (`xcodebuild … -showBuildSettings`
   prints `BUILT_PRODUCTS_DIR`). It has no Dock icon; look for the circle in the menu bar.
-- **Send a test event:** `echo '{"hook_event_name":"Stop"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
+- **Send a test event:** `echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
+  (a bare payload needs `session_id`; real hooks go through `scripts/dev-hook.sh` until M3)
 - **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
   (use the full path: in zsh, `log` is a shell builtin).

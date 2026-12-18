@@ -1,6 +1,6 @@
 ---
 name: milestone-wrap
-description: Close out a Tether milestone so the next one can start in a fresh session with nothing lost. Checks the milestone's "done when" criteria from docs/research.md §8, moves conclusions out of the conversation into files (research facts, ADRs, proposed CLAUDE.md edits, the plan), updates the CLAUDE.md status and commands, writes a handoff with a starter prompt for the next milestone, and lists what's ready to commit. Use when the user types /milestone-wrap, says a milestone is done, asks to "wrap up", or asks whether it's safe to start a new session. Not for starting or planning a milestone; grill-with-docs and plan mode handle that.
+description: Close out a Tether milestone so the next one can start in a fresh session with nothing lost. Checks the milestone's "done when" criteria from docs/research.md §8, moves conclusions out of the conversation into files (research facts, ADRs, proposed CLAUDE.md edits, the plan), updates the CLAUDE.md status and commands, marks the milestone Done in the §8 table, writes a handoff for the next milestone, and lists what's ready to commit. Use when the user types /milestone-wrap, says a milestone is done, asks to "wrap up", or asks whether it's safe to start a new session. Not for starting or resuming a milestone; milestone-start does that.
 ---
 
 # Milestone wrap (Tether)
@@ -44,9 +44,12 @@ Look back through the session for anything a fresh agent would need, and put eac
 
 Leave out anything git history or the code already makes clear.
 
-## 4. Update CLAUDE.md status and commands
+## 4. Update milestone status and commands
 
 These are routine edits and don't need separate approval, but show them in your summary:
+- The milestone's Status cell in the `docs/research.md` §8 table: `Done ([plan](../.claude/plans/<plan file>))`,
+  but only if every "done when" criterion is met. Otherwise leave it `In progress` and say why. This table is
+  what `/milestone-start` reads to find the next milestone.
 - The status line under "How to work in this repo": which milestone is complete and which is next.
 - The "Commands" section: the real build, test and run commands, once they exist. Run each one, or say
   it wasn't run.
@@ -58,9 +61,10 @@ Add a `## Handoff` section at the end of the plan file:
 - **Open issues:** "done when" items not met or not verified, known bugs, and manual checks the user
   still needs to run.
 - **Deferred:** anything intentionally pushed to a later milestone, and which one.
-- **Starter prompt** for the next milestone, ready to paste into a fresh session. It names the
-  milestone, the files to read first (`CLAUDE.md`, the §8 row, relevant ADRs, this handoff), asks for a
-  plan saved to `.claude/plans/` before any code, and says to work on a new branch.
+- **Next:** the next session starts with `/milestone-start`, which finds the next milestone from the §8 table
+  and reads this handoff. Also add a short **starter prompt** as a fallback, ready to paste into a fresh
+  session: it names the milestone, the files to read first (`CLAUDE.md`, the §8 row, relevant ADRs, this
+  handoff), asks for a plan saved to `.claude/plans/` before any code, and says to work on a new branch.
 
 ## 6. Stop
 
