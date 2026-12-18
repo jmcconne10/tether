@@ -272,7 +272,8 @@ Antigravity notes, from recorded payloads:
 - **Slow commands go async.** At `WaitMsBeforeAsync` the agent calls the model again while the command runs: `PostInvocation`
   and `PreInvocation` arrive at about +0.1 s, `Stop` (fullyIdle false) 1.7-3.5 s later, and `PostToolUse` when the command
   ends. That's why silence past that point means *waiting for approval*, and why every `PreInvocation` must count as an event.
-- **Cancel sends nothing.** A cancelled turn stays *working* until the next event or the idle timeout.
+- **Cancel sends nothing.** A cancelled turn stays *working* until the next event or the 10-minute stale timeout. A cancel
+  during an approval prompt leaves the inferred approval wait showing until the next event (decisions register C4).
 - **Product** comes from `host.process_chain`, not `transcriptPath`: `language_server` < `Antigravity` (App), `agy` <
   `Antigravity IDE Helper (Plugin)` (IDE), `agy` < a shell (CLI). `transcriptPath` is under `~/.gemini/antigravity/` for
   both App and IDE.

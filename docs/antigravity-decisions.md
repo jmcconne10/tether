@@ -137,6 +137,19 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Re-check:** what follows a deny.
 - **Status:** built (`SessionStore.apply` clears the pending tool on any event in the session).
 
+### C4. A cancel during an approval prompt leaves the guess showing (Workaround, known limit)
+- **Assumes:** cancelling sends no hook (B5), so a cancelled approval prompt looks exactly like one still waiting: a
+  PreToolUse followed by silence. Seen in the M5 manual check (IDE, 2026-12-18): the guess appeared about 10 s after the
+  cancel.
+- **How it behaves:** the row keeps *probably waiting for approval* until the next event in that conversation (any new
+  prompt there clears it) or the 1-hour cleanup (D1). The 10-minute stale timeout (D2) only covers *working*, and clicking
+  the row only clears *finished*. Meanwhile the hand icon outranks every other state in the menu bar.
+- **Reason:** owner decided (2026-12-18) to document it instead of adding code: it's rare and clears itself on the next
+  prompt. A timeout was rejected because a real approval wait should still show when the user comes back from a break.
+- **If it becomes a nuisance:** let clicking a row clear a *guessed* wait (`Session.markedSeen`), leaving reported states
+  alone. If Antigravity starts sending `USER_CANCELED` on cancel, it clears itself (B5).
+- **Status:** documented; no code.
+
 ## Session cleanup
 
 ### D1. A live agent process doesn't keep an Antigravity session forever (Workaround)

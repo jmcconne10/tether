@@ -246,3 +246,8 @@ Docs:
   `nextApprovalDeadline`, rescheduled after each event); the menu shows "Probably waiting for approval", an agent/product
   label per row, a hooks section per agent and the toggle. `Session.product` added test-first. CLAUDE.md Commands:
   install state per agent, Antigravity test event. 193 pass; app builds. **Next:** step 9, manual verification (owner).
+- **Step 9 in progress** (2026-12-18): #1 pass; App #3-#5 pass; IDE #3-#8 pass. Setup issue: M4's cleanup had deleted
+  `~/tether-probe`, so it was recreated with a README. Finding: a cancel during an approval prompt leaves the guess showing
+  (no hook on cancel). Owner decided to document it, not change code: register C4, protocol §4 note. To fix after the
+  checklist: the notice says "The original file is backed up" even when Tether created the file (no original).
+  #9 (essay cancelled, 10-minute wait) running.
