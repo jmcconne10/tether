@@ -7,10 +7,12 @@ import TetherCore
 /// SwiftUI window scene to open from launch code.
 @MainActor
 final class InstallNoticeController {
-    private var window: NSWindow?
+    /// One window per agent: on a first launch both Claude Code and Antigravity may be installed at once.
+    private var windows: [String: NSWindow] = [:]
 
-    func show(_ change: ClaudeInstaller.Change, hooks: ClaudeHooks) {
-        let view = InstallNoticeView(change: change, hooks: hooks) { [weak self] in self?.close() }
+    func show(_ change: HookInstaller.Change, hooks: AgentHooks) {
+        let name = hooks.displayName
+        let view = InstallNoticeView(change: change, hooks: hooks) { [weak self] in self?.close(name) }
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Tether"
         window.contentView = NSHostingView(rootView: view)
@@ -20,28 +22,31 @@ final class InstallNoticeController {
         // bring it forward regardless; the notice must be seen (CLAUDE.md decision 6). Found in M3 testing.
         window.level = .floating
         window.center()
-        self.window = window
+        // Offset a second notice so it doesn't hide the first.
+        if !windows.isEmpty { window.setFrameOrigin(window.frame.origin.applying(.init(translationX: 30, y: -30))) }
+        windows[name]?.close()
+        windows[name] = window
         NSApp.activate()
         window.orderFrontRegardless()
         window.makeKey()
     }
 
-    private func close() {
-        window?.close()
-        window = nil
+    private func close(_ name: String) {
+        windows[name]?.close()
+        windows[name] = nil
     }
 }
 
 private struct InstallNoticeView: View {
-    let change: ClaudeInstaller.Change
-    let hooks: ClaudeHooks
+    let change: HookInstaller.Change
+    let hooks: AgentHooks
     let close: () -> Void
     @State private var undoing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Tether connected to Claude Code").font(.headline)
-            Text("So Tether can tell when Claude needs you, it added a hook for these events to **\((change.path as NSString).abbreviatingWithTildeInPath)**:")
+            Text("Tether connected to \(hooks.displayName)").font(.headline)
+            Text("So Tether can tell when \(hooks.displayName) needs you, it added a hook for these events to **\((change.path as NSString).abbreviatingWithTildeInPath)**:")
                 .fixedSize(horizontal: false, vertical: true)
             Text(change.events.joined(separator: ", "))
                 .font(.callout.monospaced())

@@ -117,3 +117,13 @@ import Testing
         #expect(session(in: .needsInput).applying(event).state == .needsPermission)
     }
 }
+
+@Suite struct SessionProductTests {
+    @Test("A session keeps the product it was first seen with when later events don't name one")
+    func keepsProduct() {
+        var first = makeEvent(.turnStarted, agent: "antigravity")
+        first.product = "antigravity-ide"
+        let session = Session(first: first).applying(makeEvent(.turnFinished, agent: "antigravity"))
+        #expect(session.product == "antigravity-ide")
+    }
+}

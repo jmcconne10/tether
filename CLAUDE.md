@@ -205,10 +205,13 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
 - **Run:** the owner doesn't keep the project open in Xcode, so build with the command above, then
   `open "$(xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR /{print $2}')/Tether.app"`.
   Quit it with `osascript -e 'quit app id "io.github.jmcconne10.tether"'`. It has no Dock icon; look for the circle in
-  the menu bar. On launch it installs or repairs the Claude Code hooks (`~/Library/Application Support/Tether/install-state.json`
-  records the state; deleting that file makes the next launch a first install).
+  the menu bar. On launch it installs or repairs the Claude Code and Antigravity hooks (`~/.claude/settings.json`,
+  `~/.gemini/config/hooks.json`). `~/Library/Application Support/Tether/install-state.json` records the state per agent
+  (`claude-code`, `antigravity`); deleting that file makes the next launch a first install for both.
 - **Send a test event:** `echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
   (a bare payload needs `session_id`; real hooks run `Tether.app/Contents/Helpers/tether-hook claude-code`)
+  For Antigravity, wrap the payload in an envelope:
+  `echo '{"v":1,"agent":"antigravity","payload":{"hookEventName":"Stop","conversationId":"test","cwd":"/tmp/demo","fullyIdle":true}}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
 - **Record a new agent's payloads:** a hook command ending in `tether-hook <agent> --record --event <name>` writes each
   payload to `~/Library/Application Support/Tether/recordings/<agent>/<ms>-<pid>-<event>.json` (no app needed). Raw
   recordings hold prompts: scrub before copying into `Fixtures/` (M4 plan, step 5).

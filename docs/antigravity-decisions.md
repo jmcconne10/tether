@@ -121,7 +121,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   [ADR 0003](adr/0003-infer-antigravity-approval-waits.md) and research §9 decision 3; a setting turns it off.
 - **Re-check:** does a newer version add a permission or notification hook? **If it does, replace the guess with a
   reported signal** and keep the guess only for older versions.
-- **Status:** built in the core (`SessionStore.fireDueApprovalWaits`, `inferApprovalWaits`; `Session.attentionIsInferred`); app timer, toggle and label planned (M5 step 8).
+- **Status:** built (`SessionStore.fireDueApprovalWaits`, `inferApprovalWaits`, `Session.attentionIsInferred`; app: `AppDelegate.scheduleApprovalCheck`, menu toggle saved in UserDefaults `inferApprovalWaits`, row text "Probably waiting for approval").
 
 ### C2. Threshold = `toolCall.args.WaitMsBeforeAsync` + 1 s, fallback 11 s (Heuristic)
 - **Assumes:** a command that runs without a prompt either finishes within `WaitMsBeforeAsync` (undocumented; 5000 or

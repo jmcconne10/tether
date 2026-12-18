@@ -9,7 +9,7 @@ struct TetherApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(store: appDelegate.store, claudeHooks: appDelegate.claudeHooks)
+            MenuContent(appDelegate: appDelegate)
         } label: {
             StatusIcon(state: appDelegate.store.mostUrgentState)
         }
@@ -28,8 +28,8 @@ private struct StatusIcon: View {
 
 /// The menu: one row per session, most urgent first. Clicking a row marks it as seen.
 private struct MenuContent: View {
-    let store: SessionStore
-    let claudeHooks: ClaudeHooks
+    let appDelegate: AppDelegate
+    private var store: SessionStore { appDelegate.store }
 
     var body: some View {
         let sessions = store.sortedSessions
@@ -41,7 +41,7 @@ private struct MenuContent: View {
                 store.markSeen(session.key)
             } label: {
                 Image(systemName: session.state.symbolName)
-                Text("\(session.projectName) — \(session.state.title) · \(Self.age(since: session.stateChangedAt))")
+                Text("\(session.projectName) — \(session.title) · \(session.agentLabel) · \(Self.age(since: session.stateChangedAt))")
             }
         }
         if let problem = store.listenerProblem {
@@ -49,7 +49,11 @@ private struct MenuContent: View {
             Text(problem)
         }
         Divider()
-        ClaudeHooksSection(hooks: claudeHooks)
+        AgentHooksSection(hooks: appDelegate.claudeHooks)
+        AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
+            get: { store.inferApprovalWaits },
+            set: { appDelegate.setInferApprovalWaits($0) }))
         Divider()
         Button("Mark All as Seen") { store.markAllSeen() }
             .disabled(!sessions.contains { $0.state.isFinished })
@@ -68,25 +72,44 @@ private struct MenuContent: View {
     }
 }
 
-/// Whether Tether's Claude Code hooks are installed, with Install or Uninstall.
-private struct ClaudeHooksSection: View {
-    let hooks: ClaudeHooks
+/// Whether Tether's hooks for one agent are installed, with Install or Uninstall.
+private struct AgentHooksSection: View {
+    let hooks: AgentHooks
 
     var body: some View {
         switch hooks.status {
         case .checking:
-            Text("Claude Code hooks: checking…")
+            Text("\(hooks.displayName) hooks: checking…")
         case .installed:
-            Text("Claude Code hooks: installed")
-            Button("Uninstall Claude Code Hooks") { Task { _ = await hooks.uninstall() } }
+            Text("\(hooks.displayName) hooks: installed")
+            Button("Uninstall \(hooks.displayName) Hooks") { Task { _ = await hooks.uninstall() } }
         case .notInstalled:
-            Text("Claude Code hooks: not installed")
-            Button("Install Claude Code Hooks") { Task { await hooks.install() } }
+            Text("\(hooks.displayName) hooks: not installed")
+            Button("Install \(hooks.displayName) Hooks") { Task { await hooks.install() } }
         case .notDetected:
-            Text("Claude Code not found")
+            Text("\(hooks.displayName) not found")
         case .problem(let message):
-            Text("Claude Code hooks: \(message)")
+            Text("\(hooks.displayName) hooks: \(message)")
             Button("Try Installing Again") { Task { await hooks.install() } }
+        }
+    }
+}
+
+private extension Session {
+    /// The state in words; an inferred alert says it's a guess (ADR 0003).
+    var title: String {
+        state == .needsPermission && attentionIsInferred ? "Probably waiting for approval" : state.title
+    }
+
+    /// Which agent, and which product where known (Antigravity App, IDE or CLI; M6 shows this better).
+    var agentLabel: String {
+        switch product ?? key.agent {
+        case "claude-code": "Claude Code"
+        case "antigravity-app": "Antigravity App"
+        case "antigravity-ide": "Antigravity IDE"
+        case "antigravity-cli": "Antigravity CLI"
+        case "antigravity": "Antigravity"
+        case let other: other
         }
     }
 }

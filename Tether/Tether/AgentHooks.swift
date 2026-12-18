@@ -2,44 +2,48 @@ import Foundation
 import Observation
 import TetherCore
 
-/// The state of Tether's Claude Code hooks, for the menu and the install notice. The file work itself runs
-/// off the main thread in ClaudeInstaller (TetherCore), where it's unit tested.
+/// The state of Tether's hooks for one agent, for the menu and the install notice. The file work itself runs off
+/// the main thread in HookInstaller (TetherCore), where it's unit tested.
 @MainActor
 @Observable
-final class ClaudeHooks {
+final class AgentHooks {
     enum Status: Equatable {
         case checking
         case installed
         /// Never installed, or undone/uninstalled. Auto-install won't run again; the menu offers Install.
         case notInstalled
-        /// No Claude Code config folder on this Mac.
+        /// The agent isn't on this Mac.
         case notDetected
         case problem(String)
     }
 
+    /// "Claude Code", "Antigravity": for the menu and the notice.
+    let displayName: String
     private(set) var status: Status = .checking
     /// Called after an automatic install, so the app can show the notice with Undo.
-    var onAutoInstall: ((ClaudeInstaller.Change) -> Void)?
+    var onAutoInstall: ((HookInstaller.Change, AgentHooks) -> Void)?
 
-    private var installer: ClaudeInstaller?
+    private var installer: HookInstaller?
 
-    /// Discovers Claude Code, then runs the launch-time install or repair.
-    func start(helperPath: String) {
+    init(displayName: String) {
+        self.displayName = displayName
+    }
+
+    /// Builds the installer (which may need discovery, e.g. Claude Code's version), then runs the launch-time
+    /// install or repair.
+    func start(makeInstaller: @escaping @Sendable () async -> HookInstaller) {
         Task {
-            let discovery = await ClaudeEnvironment.discover()
-            let installer = ClaudeInstaller(configDir: discovery.configDir,
-                                            supportDir: SupportPaths.supportFolder(), helperPath: helperPath,
-                                            version: discovery.version)
+            let installer = await makeInstaller()
             self.installer = installer
             let result = await Task.detached { installer.launch() }.value
             switch result {
             case .installed(let change):
                 status = .installed
-                onAutoInstall?(change)
+                onAutoInstall?(change, self)
             case .updated, .unchanged: status = .installed
             case .declined: status = .notInstalled
             case .notDetected: status = .notDetected
-            case .refused(let refusal): status = .problem(Self.describe(refusal, path: installer.settingsPath))
+            case .refused(let refusal): status = .problem(Self.describe(refusal, path: installer.configPath))
             }
         }
     }
@@ -65,14 +69,14 @@ final class ClaudeHooks {
         do {
             try await Task.detached { try work() }.value
             status = installer.record?.status == .installed ? .installed : .notInstalled
-        } catch let refusal as ClaudeInstaller.Refusal {
-            status = .problem(Self.describe(refusal, path: installer.settingsPath))
+        } catch let refusal as HookInstaller.Refusal {
+            status = .problem(Self.describe(refusal, path: installer.configPath))
         } catch {
             status = .problem(error.localizedDescription)
         }
     }
 
-    static func describe(_ refusal: ClaudeInstaller.Refusal, path: String) -> String {
+    static func describe(_ refusal: HookInstaller.Refusal, path: String) -> String {
         let name = (path as NSString).abbreviatingWithTildeInPath
         return switch refusal {
         case .malformed: "\(name) isn't valid JSON, so Tether left it untouched."

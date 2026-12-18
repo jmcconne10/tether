@@ -240,3 +240,9 @@ Docs:
   malformed / schema / foreign refusals, Undo restore and delete, edit-then-Undo, moved app, removed by hand, symlink),
   green on first run as expected. 192 pass. Undo leaves a `config/` folder Tether created (only the file is removed).
   **Next:** step 8, app wiring.
+- **Step 8 done** (2026-12-18): `ClaudeHooks` → `AgentHooks` (one per agent, takes an installer factory); the notice is
+  per agent with one window each (both may appear on a first launch, offset); `AppDelegate` runs both installers, the
+  Antigravity cleanup policy, the saved inference setting and `scheduleApprovalCheck` (sleeps until
+  `nextApprovalDeadline`, rescheduled after each event); the menu shows "Probably waiting for approval", an agent/product
+  label per row, a hooks section per agent and the toggle. `Session.product` added test-first. CLAUDE.md Commands:
+  install state per agent, Antigravity test event. 193 pass; app builds. **Next:** step 9, manual verification (owner).

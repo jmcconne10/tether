@@ -44,6 +44,8 @@ public struct Session: Sendable, Equatable {
     public private(set) var cwd: String?
     /// The root conversation for a subagent (Antigravity rootConversationId). Its row rolls up into the root's.
     public private(set) var parentID: String?
+    /// Which product of the agent, e.g. "antigravity-ide" (docs/protocol.md §2). For the menu.
+    public private(set) var product: String?
     /// The agent's PID, for the liveness check. nil when unknown (e.g. bare payloads).
     public private(set) var agentPID: Int32?
     public private(set) var lastEventAt: Date
@@ -76,6 +78,7 @@ public struct Session: Sendable, Equatable {
         var next = self
         next.cwd = event.session.cwd ?? cwd
         next.parentID = event.session.parentID ?? parentID
+        next.product = event.product ?? product
         next.agentPID = event.host?.agentPID ?? agentPID
         next.lastEventAt = event.time
         switch event.kind {
