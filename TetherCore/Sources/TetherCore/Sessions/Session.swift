@@ -75,6 +75,9 @@ public struct Session: Sendable, Equatable {
         case .turnStarted, .toolStarted, .toolFinished:
             next.state = .working
         case .attentionPermission:
+            // Claude's generic permission_prompt notification names no tool. While the session is already
+            // waiting for an answer (AskUserQuestion), it's that same prompt, so keep needsInput.
+            if state == .needsInput, event.tool == nil { break }
             next.state = .needsPermission
         case .attentionInput:
             // Claude's idle_prompt arrives ~60 s after a turn ends and means "waiting for your next prompt",

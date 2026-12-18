@@ -7,6 +7,8 @@ public struct ClaudeCodeAdapter: AgentAdapter {
 
     public init() {}
 
+    private static let askUserQuestion = "AskUserQuestion"
+
     public func normalize(_ envelope: Envelope, id: UUID, now: Date) -> TetherEvent? {
         guard case .object(let fields) = envelope.payload,
               let sessionID = fields["session_id"]?.stringValue,
@@ -17,6 +19,12 @@ public struct ClaudeCodeAdapter: AgentAdapter {
         var attention: TetherEvent.Attention?
         var outcome: TetherEvent.Outcome?
         switch hookName {
+        case "PreToolUse" where fields["tool_name"]?.stringValue == Self.askUserQuestion,
+             "PermissionRequest" where fields["tool_name"]?.stringValue == Self.askUserQuestion:
+            // Claude Code runs AskUserQuestion through its permission flow, but the user is being asked a
+            // question, not for permission (recorded 2026-12-17, docs/protocol.md §4).
+            kind = .attentionInput
+            attention = .init(reason: .question, confidence: .reported)
         case "SessionStart": kind = .sessionStarted
         case "UserPromptSubmit": kind = .turnStarted
         case "PreToolUse": kind = .toolStarted

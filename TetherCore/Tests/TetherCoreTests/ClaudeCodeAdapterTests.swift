@@ -140,4 +140,17 @@ import Testing
 
         #expect(adapter.normalize(envelope, id: eventID, now: now)?.time == now)
     }
+
+    // Recorded 2026-12-17: Claude Code shows AskUserQuestion through its permission flow (PreToolUse, then
+    // PermissionRequest, then a generic permission_prompt notification), but the user is being asked a question.
+    @Test("AskUserQuestion means the session needs an answer, not permission", arguments: [
+        "PreToolUse-AskUserQuestion", "PermissionRequest-AskUserQuestion",
+    ])
+    func askUserQuestionNeedsInput(fixture: String) throws {
+        let event = try normalize(fixture)
+
+        #expect(event?.kind == .attentionInput)
+        #expect(event?.attention == .init(reason: .question, confidence: .reported))
+        #expect(event?.tool?.name == "AskUserQuestion")
+    }
 }

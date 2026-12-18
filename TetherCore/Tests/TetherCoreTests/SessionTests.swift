@@ -94,4 +94,26 @@ import Testing
     func markSeen(from: SessionState, expected: SessionState) {
         #expect(session(in: from).markedSeen(at: Date(timeIntervalSince1970: 2_000)).state == expected)
     }
+
+    @Test("The recorded AskUserQuestion sequence ends in needs input, not needs permission")
+    func askUserQuestionSequence() throws {
+        let adapter = ClaudeCodeAdapter()
+        let events = try ["UserPromptSubmit", "PreToolUse-AskUserQuestion", "PermissionRequest-AskUserQuestion",
+                          "Notification-permission_prompt-for-question"].map { name in
+            try #require(adapter.normalize(try Fixture.envelope("claude-code", name), id: UUID(), now: .now))
+        }
+
+        var session = Session(first: events[0])
+        for event in events.dropFirst() { session = session.applying(event) }
+
+        #expect(session.state == .needsInput)
+    }
+
+    @Test("A permission request that names a tool still wins over waiting for input")
+    func toolPermissionOverridesInput() {
+        var event = makeEvent(.attentionPermission, attention: .init(reason: .permission, confidence: .reported))
+        event.tool = .init(name: "Bash")
+
+        #expect(session(in: .needsInput).applying(event).state == .needsPermission)
+    }
 }
