@@ -153,4 +153,18 @@ import Testing
         #expect(event?.attention == .init(reason: .question, confidence: .reported))
         #expect(event?.tool?.name == "AskUserQuestion")
     }
+
+    // Headless detection: `claude -p` / `--print` runs (CLAUDE.md decision 2: never alert for them).
+    @Test("A run with -p or --print is not interactive; other runs leave the default", arguments: [
+        ([ProcessChainEntry(pid: 200, name: "sh", flags: ["-c"]), ProcessChainEntry(pid: 100, name: "claude", flags: ["-p"])], Bool?.some(false)),
+        ([ProcessChainEntry(pid: 100, name: "claude", flags: ["--print", "--model"])], false),
+        ([ProcessChainEntry(pid: 100, name: "claude", flags: ["--permission-mode"])], nil),
+        ([ProcessChainEntry(pid: 100, name: "claude")], nil),
+        // Only the agent's own flags count, not those of the shell that launched it.
+        ([ProcessChainEntry(pid: 100, name: "claude"), ProcessChainEntry(pid: 50, name: "python3", flags: ["-p"])], nil),
+    ])
+    func headlessRuns(chain: [ProcessChainEntry], expected: Bool?) throws {
+        let event = try normalize("UserPromptSubmit", host: HostInfo(hookPID: 300, processChain: chain))
+        #expect(event?.session.interactive == expected)
+    }
 }

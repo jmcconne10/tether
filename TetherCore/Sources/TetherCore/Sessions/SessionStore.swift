@@ -24,6 +24,8 @@ public final class SessionStore {
     }
 
     public func apply(_ event: TetherEvent) {
+        // Headless runs (`claude -p`) have no one to alert, so they never become sessions.
+        guard event.session.interactive != false else { return }
         let key = SessionKey(agent: event.agent, id: event.session.id)
         if event.kind == .sessionEnded {
             sessions[key] = nil

@@ -39,9 +39,12 @@ public struct HostInfo: Sendable, Equatable, Codable {
 
     /// The agent's own PID: the first ancestor that isn't a shell, because agents run hooks through
     /// `sh -c` (docs/protocol.md §1). Used for the liveness check. nil when unknown.
-    public var agentPID: Int32? {
+    public var agentPID: Int32? { agentProcess?.pid }
+
+    /// The agent's own entry in the chain: the first ancestor that isn't a shell.
+    public var agentProcess: ProcessChainEntry? {
         // A login shell's name has a leading "-" (e.g. "-zsh"), so strip it before comparing.
-        processChain?.first { !Self.shells.contains(String($0.name.trimmingPrefix("-"))) }?.pid
+        processChain?.first { !Self.shells.contains(String($0.name.trimmingPrefix("-"))) }
     }
 
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]

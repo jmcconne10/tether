@@ -136,4 +136,13 @@ final class TestClock: Sendable {
         other.reportListenerFailure(SocketListener.StartError.system(call: "bind", errno: EACCES))
         #expect(other.listenerProblem == "Can't listen for hooks (bind failed: Permission denied).")
     }
+
+    @Test("Events from non-interactive (headless) sessions are ignored")
+    func ignoresHeadlessSessions() {
+        let store = SessionStore(liveness: FakeLiveness(alive: []))
+        var event = makeEvent(.turnFinished, session: "headless")
+        event.session.interactive = false
+        store.apply(event)
+        #expect(store.sessions.isEmpty)
+    }
 }

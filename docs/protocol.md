@@ -200,6 +200,10 @@ marked as seen would come back as *needs input* a minute later.
 | `SessionEnd` | `session.ended` |
 | anything else | ignored |
 
+**Every Claude event:** `session.interactive` is `false` when the agent process (`host.process_chain`'s first
+non-shell entry) has the `-p` or `--print` flag, and is otherwise left out (default `true`). `SessionStore` drops
+non-interactive events, so headless runs never show a session or alert (CLAUDE.md decision 2).
+
 Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
 - Subagent events are ignored because Claude Code sends an internal `SubagentStop` (empty `agent_type`, no
   matching `SubagentStart`) about a second **after** every `Stop`. Mapping it to `tool.finished` would wipe the

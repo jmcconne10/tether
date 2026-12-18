@@ -73,7 +73,8 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             session: .init(id: sessionID,
                            subagentID: fields["agent_id"]?.stringValue,
                            cwd: fields["cwd"]?.stringValue,
-                           transcriptPath: fields["transcript_path"]?.stringValue),
+                           transcriptPath: fields["transcript_path"]?.stringValue,
+                           interactive: Self.isHeadless(envelope.host) ? false : nil),
             kind: kind,
             tool: tool,
             attention: attention,
@@ -81,6 +82,13 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             host: envelope.host,
             raw: envelope.payload
         )
+    }
+
+    /// `claude -p` / `claude --print` runs once and exits; nobody is watching it, so it must never alert
+    /// (CLAUDE.md decision 2). The helper reports the agent process's option names (docs/protocol.md §1).
+    private static func isHeadless(_ host: HostInfo?) -> Bool {
+        guard let flags = host?.agentProcess?.flags else { return false }
+        return flags.contains("-p") || flags.contains("--print")
     }
 
     /// Notification types from https://code.claude.com/docs/en/hooks. Ones that don't need the user

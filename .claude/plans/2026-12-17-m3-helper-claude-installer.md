@@ -173,4 +173,6 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
   plan: **hooks removed by hand, or a deleted settings.json, count as declined** on the next launch, so launch never
   re-adds what the user took out (CLAUDE.md: never reinstall without the user asking). Undo restores the backup only
   when the file still has the bytes Tether last wrote; otherwise it removes our hooks surgically. 113 tests pass.
-- **Next:** step 8, headless detection.
+- **Step 8 done.** `HostInfo.agentProcess`; the adapter sets `interactive: false` for `-p`/`--print`, and
+  `SessionStore` ignores those events. Documented in `docs/protocol.md` §4. 115 tests pass.
+- **Next:** step 9, app UI + wiring.
