@@ -200,6 +200,10 @@ Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
   matching `SubagentStart`) about a second **after** every `Stop`. Mapping it to `tool.finished` would wipe the
   *finished* alert. Real subagents run inside the parent's `Agent` tool, whose `PreToolUse`/`PostToolUse` already
   mark the session as working. Events from inside a subagent carry `agent_id` and keep the parent's `session_id`.
+- A permission prompt sends `PermissionRequest` right after `PreToolUse`, then `Notification`
+  `permission_prompt` about 6 s later if it's still unanswered. Approving it leads to `PostToolUse`.
+- `idle_prompt` arrives 60 s after `Stop` when nothing is typed.
+- `auto` permission mode (`permission_mode: "auto"`) rarely prompts, so those sessions may never need permission.
 - `Interrupt` (Esc) carries `source: "user"`, `reason: "stop"`, `via: "terminal"`.
 - `PostToolUseFailure` carries `error` and `is_interrupt`.
 - `Stop` carries `background_tasks` (an array); a non-empty array sets `outcome.background_work`.
