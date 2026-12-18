@@ -158,4 +158,8 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
 - **Step 4 done.** `DarwinProcessInspector` (sysctl; name from argv[0], because Claude's native binary is a
   version-named file behind a `claude` symlink) and `UnixSocketSender` (non-blocking connect with a 1 s poll,
   `SO_NOSIGPIPE`, `SO_SNDTIMEO`). 77 tests pass.
-- **Next:** step 5, the `tether-hook` Xcode target.
+- **Step 5 done.** `tether-hook` command-line target (`Tether/tether-hook/main.swift`), linked to TetherCore,
+  embedded in `Contents/Helpers` with code-sign-on-copy; signed `io.github.jmcconne10.tether.hook`, hardened runtime,
+  `codesign --verify --deep --strict` passes. Proven by hand: a payload piped through the built helper reached the
+  running app (exit 0, empty stdout). The "quit Tether, hooks still fine" check moves to the step 10 table.
+- **Next:** step 6, `ClaudeHookConfig` + `ClaudeVersion`.

@@ -7,14 +7,46 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		35A40B0A30CF7D7D0063EB5A /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35A40B0930CF7D7D0063EB5A /* TetherCore */; };
+		35A40B0B30CF7D7D0063EB5A /* tether-hook in Embed Helper */ = {isa = PBXBuildFile; fileRef = 35A40B0130CF7D7D0063EB5A /* tether-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		35A40AD030CF7D7D0063EB5A /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35A40AD230CF7D7D0063EB5A /* TetherCore */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		35A40B0D30CF7D7D0063EB5A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 35A40A9430CF7D7B0063EB5A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 35A40B0330CF7D7D0063EB5A;
+			remoteInfo = "tether-hook";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		35A40B0C30CF7D7D0063EB5A /* Embed Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				35A40B0B30CF7D7D0063EB5A /* tether-hook in Embed Helper */,
+			);
+			name = "Embed Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		35A40A9C30CF7D7C0063EB5A /* Tether.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tether.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		35A40B0130CF7D7D0063EB5A /* tether-hook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "tether-hook"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		35A40B0230CF7D7D0063EB5A /* tether-hook */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "tether-hook";
+			sourceTree = "<group>";
+		};
 		35A40A9E30CF7D7C0063EB5A /* Tether */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Tether;
@@ -23,6 +55,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		35A40B0530CF7D7D0063EB5A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35A40B0A30CF7D7D0063EB5A /* TetherCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		35A40A9930CF7D7C0063EB5A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -38,6 +78,7 @@
 			isa = PBXGroup;
 			children = (
 				35A40A9E30CF7D7C0063EB5A /* Tether */,
+				35A40B0230CF7D7D0063EB5A /* tether-hook */,
 				35A40A9D30CF7D7C0063EB5A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				35A40A9C30CF7D7C0063EB5A /* Tether.app */,
+				35A40B0130CF7D7D0063EB5A /* tether-hook */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,6 +95,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		35A40B0330CF7D7D0063EB5A /* tether-hook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 35A40B0630CF7D7D0063EB5A /* Build configuration list for PBXNativeTarget "tether-hook" */;
+			buildPhases = (
+				35A40B0430CF7D7D0063EB5A /* Sources */,
+				35A40B0530CF7D7D0063EB5A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				35A40B0230CF7D7D0063EB5A /* tether-hook */,
+			);
+			name = "tether-hook";
+			packageProductDependencies = (
+				35A40B0930CF7D7D0063EB5A /* TetherCore */,
+			);
+			productName = "tether-hook";
+			productReference = 35A40B0130CF7D7D0063EB5A /* tether-hook */;
+			productType = "com.apple.product-type.tool";
+		};
 		35A40A9B30CF7D7C0063EB5A /* Tether */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 35A40ABD30CF7D7D0063EB5A /* Build configuration list for PBXNativeTarget "Tether" */;
@@ -60,10 +124,12 @@
 				35A40A9830CF7D7C0063EB5A /* Sources */,
 				35A40A9930CF7D7C0063EB5A /* Frameworks */,
 				35A40A9A30CF7D7C0063EB5A /* Resources */,
+				35A40B0C30CF7D7D0063EB5A /* Embed Helper */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				35A40B0E30CF7D7D0063EB5A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				35A40A9E30CF7D7C0063EB5A /* Tether */,
@@ -89,6 +155,9 @@
 					35A40A9B30CF7D7C0063EB5A = {
 						CreatedOnToolsVersion = 26.4.1;
 					};
+					35A40B0330CF7D7D0063EB5A = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
 				};
 			};
 			buildConfigurationList = 35A40A9730CF7D7B0063EB5A /* Build configuration list for PBXProject "Tether" */;
@@ -109,6 +178,7 @@
 			projectRoot = "";
 			targets = (
 				35A40A9B30CF7D7C0063EB5A /* Tether */,
+				35A40B0330CF7D7D0063EB5A /* tether-hook */,
 			);
 		};
 /* End PBXProject section */
@@ -124,6 +194,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		35A40B0430CF7D7D0063EB5A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		35A40A9830CF7D7C0063EB5A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -134,9 +211,50 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		35A40B0E30CF7D7D0063EB5A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 35A40B0330CF7D7D0063EB5A /* tether-hook */;
+			targetProxy = 35A40B0D30CF7D7D0063EB5A /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		35A40B0730CF7D7D0063EB5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				DEVELOPMENT_TEAM = UZ9VUG645J;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jmcconne10.tether.hook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		35A40B0830CF7D7D0063EB5A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				DEVELOPMENT_TEAM = UZ9VUG645J;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jmcconne10.tether.hook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 		35A40ABB30CF7D7D0063EB5A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -324,6 +442,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		35A40B0630CF7D7D0063EB5A /* Build configuration list for PBXNativeTarget "tether-hook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				35A40B0730CF7D7D0063EB5A /* Debug */,
+				35A40B0830CF7D7D0063EB5A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		35A40A9730CF7D7B0063EB5A /* Build configuration list for PBXProject "Tether" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -352,6 +479,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		35A40B0930CF7D7D0063EB5A /* TetherCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TetherCore;
+		};
 		35A40AD230CF7D7D0063EB5A /* TetherCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TetherCore;
