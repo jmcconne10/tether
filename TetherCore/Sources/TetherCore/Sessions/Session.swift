@@ -7,6 +7,17 @@ public enum SessionState: Sendable, Equatable {
     /// Done but not yet seen. `error` is set when the turn failed.
     case finished(error: String?)
 
+    /// Higher needs the user more. Orders the session list and picks the menu bar icon.
+    public var urgency: Int {
+        switch self {
+        case .idle: 0
+        case .working: 1
+        case .finished: 2
+        case .needsInput: 3
+        case .needsPermission: 4
+        }
+    }
+
     public var isFinished: Bool {
         if case .finished = self { true } else { false }
     }
