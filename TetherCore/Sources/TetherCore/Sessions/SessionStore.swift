@@ -9,6 +9,8 @@ import Observation
 @Observable
 public final class SessionStore {
     public private(set) var sessions: [SessionKey: Session] = [:]
+    /// Set when the socket listener couldn't start, so the menu can say why nothing is updating.
+    public private(set) var listenerProblem: String?
 
     private let liveness: any ProcessLiveness
     private let idleTimeout: TimeInterval
@@ -61,6 +63,21 @@ public final class SessionStore {
                 return liveness.isAlive(pid: pid)
             }
             return date.timeIntervalSince(session.lastEventAt) <= idleTimeout
+        }
+    }
+
+    public func reportListenerFailure(_ error: any Error) {
+        listenerProblem = switch error as? SocketListener.StartError {
+        case .alreadyRunning:
+            "Another copy of Tether is already running."
+        case .system(let call, let code):
+            "Can't listen for hooks (\(call) failed: \(String(cString: strerror(code))))."
+        case .pathTooLong:
+            "Can't listen for hooks (the socket path is too long)."
+        case .notASocket:
+            "Can't listen for hooks (a file that isn't a socket is in the way)."
+        case nil:
+            "Can't listen for hooks (\(error.localizedDescription))."
         }
     }
 }

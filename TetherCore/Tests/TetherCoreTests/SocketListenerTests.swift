@@ -24,13 +24,13 @@ private func send(_ text: String, to path: String) throws {
 
 /// Collects messages the listener delivers on its own queue, so a test can wait for them.
 private final class Inbox: Sendable {
-    private let messages = Mutex<[HookMessage]>([])
+    private let messages = Mutex<[String]>([])
 
-    func add(_ message: HookMessage) { messages.withLock { $0.append(message) } }
+    func add(_ data: Data) { messages.withLock { $0.append(String(decoding: data, as: UTF8.self)) } }
 
     /// Waits until at least `count` messages have arrived or the timeout passes, then returns what arrived.
     /// A timeout makes a broken listener fail the test instead of hanging the run.
-    func wait(for count: Int, timeout: Duration = .seconds(2)) async -> [HookMessage] {
+    func wait(for count: Int, timeout: Duration = .seconds(2)) async -> [String] {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
             let received = messages.withLock { $0 }
@@ -81,7 +81,7 @@ private func permissions(_ path: String) -> mode_t? {
         #expect(permissions(path) == 0o600)
     }
 
-    @Test("A JSON payload sent to the socket is delivered as a HookMessage")
+    @Test("The bytes a client sends are delivered unchanged")
     func deliversMessage() async throws {
         let path = makeSocketPath()
         defer { removeFolder(of: path) }
@@ -93,11 +93,12 @@ private func permissions(_ path: String) -> mode_t? {
         try send(#"{"session_id": "abc123", "hook_event_name": "Stop", "stop_hook_active": false}"#, to: path)
 
         let received = await inbox.wait(for: 1)
-        #expect(received.map(\.hookEventName) == ["Stop"])
+        #expect(received == [#"{"session_id": "abc123", "hook_event_name": "Stop", "stop_hook_active": false}"#])
     }
 
-    @Test("A payload that isn't valid JSON is dropped and the listener keeps working")
-    func invalidPayloadIsDropped() async throws {
+    // Decoding and dropping junk is HookPipeline's job; the listener passes everything through.
+    @Test("Non-JSON bytes are passed through too, and the listener keeps working")
+    func nonJSONIsPassedThrough() async throws {
         let path = makeSocketPath()
         defer { removeFolder(of: path) }
         let inbox = Inbox()
@@ -106,10 +107,11 @@ private func permissions(_ path: String) -> mode_t? {
         try listener.start()
 
         try send("not json at all", to: path)
+        _ = await inbox.wait(for: 1)
         try send(#"{"hook_event_name": "UserPromptSubmit"}"#, to: path)
 
-        let received = await inbox.wait(for: 1)
-        #expect(received.map(\.hookEventName) == ["UserPromptSubmit"])
+        let received = await inbox.wait(for: 2)
+        #expect(received == ["not json at all", #"{"hook_event_name": "UserPromptSubmit"}"#])
     }
 
     @Test("A stale socket file left by a crash is replaced")
@@ -125,7 +127,7 @@ private func permissions(_ path: String) -> mode_t? {
         try send(#"{"hook_event_name": "Stop"}"#, to: path)
 
         let received = await inbox.wait(for: 1)
-        #expect(received.map(\.hookEventName) == ["Stop"])
+        #expect(received == [#"{"hook_event_name": "Stop"}"#])
     }
 
     @Test("start() refuses to take over a socket another listener is using, and leaves that listener working")
@@ -141,7 +143,24 @@ private func permissions(_ path: String) -> mode_t? {
         #expect(throws: SocketListener.StartError.alreadyRunning) { try second.start() }
         try send(#"{"hook_event_name": "Stop"}"#, to: path)
         let received = await inbox.wait(for: 1)
-        #expect(received.map(\.hookEventName) == ["Stop"])
+        #expect(received == [#"{"hook_event_name": "Stop"}"#])
+    }
+
+    // M1 handoff worried a second start() would leak the first socket.
+    @Test("Calling start() twice on the same listener is a no-op that keeps it working")
+    func secondStartIsNoOp() async throws {
+        let path = makeSocketPath()
+        defer { removeFolder(of: path) }
+        let inbox = Inbox()
+        let listener = SocketListener(path: path) { inbox.add($0) }
+        defer { listener.stop() }
+        try listener.start()
+
+        try listener.start()
+        try send(#"{"hook_event_name": "Stop"}"#, to: path)
+
+        let received = await inbox.wait(for: 1)
+        #expect(received == [#"{"hook_event_name": "Stop"}"#])
     }
 
     @Test("A non-socket file at the socket path is left untouched and start() fails")

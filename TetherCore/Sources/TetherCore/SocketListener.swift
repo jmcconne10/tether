@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 import os
 
-/// Listens on a Unix domain socket and delivers each connection's JSON as a `HookMessage`.
+/// Listens on a Unix domain socket and delivers each connection's bytes, read to EOF. Decoding is
+/// HookPipeline's job.
 ///
 /// Thread safety: all mutable state is touched only on `queue` (a private serial queue), which is why the
 /// class can promise `Sendable` by hand (`@unchecked`). The compiler can't verify that confinement itself.
@@ -17,7 +18,7 @@ public final class SocketListener: @unchecked Sendable {
     }
 
     public let path: String
-    private let onMessage: @Sendable (HookMessage) -> Void
+    private let onData: @Sendable (Data) -> Void
     private let queue = DispatchQueue(label: "io.github.jmcconne10.tether.socket")
     private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "socket")
 
@@ -30,9 +31,9 @@ public final class SocketListener: @unchecked Sendable {
     /// How long a client may go silent before we give up on it, so one stuck client can't block the queue.
     static let readTimeoutSeconds = 2
 
-    public init(path: String, onMessage: @escaping @Sendable (HookMessage) -> Void) {
+    public init(path: String, onData: @escaping @Sendable (Data) -> Void) {
         self.path = path
-        self.onMessage = onMessage
+        self.onData = onData
     }
 
     /// Creates the folder and socket and starts listening. Quick and non-blocking, so it's fine to call from
@@ -47,6 +48,8 @@ public final class SocketListener: @unchecked Sendable {
     }
 
     private func startOnQueue() throws {
+        // Already listening: do nothing, rather than mistake our own socket for another Tether's.
+        guard listenFD < 0 else { return }
         guard let address = UnixSocketAddress.make(path: path) else { throw StartError.pathTooLong }
 
         // Folder: owner-only (0700). If it already existed with looser permissions, tighten it.
@@ -133,13 +136,12 @@ public final class SocketListener: @unchecked Sendable {
             Self.log.debug("Dropped a connection: timed out, failed, or too large")
             return
         }
-        guard let message = try? HookMessage(json: data) else {
-            // Log only the size, never the bytes: payloads can contain prompts (CLAUDE.md privacy rule).
-            Self.log.debug("Dropped a \(data.count, privacy: .public)-byte payload that isn't a hook message")
-            return
-        }
-        Self.log.debug("Received \(message.hookEventName, privacy: .public)")
-        onMessage(message)
+        // A connection that sends nothing is a liveness probe (another Tether checking whether this socket is
+        // in use, see removeStaleSocket), not a message.
+        guard !data.isEmpty else { return }
+        // Log only the size, never the bytes: payloads can contain prompts (CLAUDE.md privacy rule).
+        Self.log.debug("Received \(data.count, privacy: .public) bytes")
+        onData(data)
     }
 
     /// nil on timeout, error, or a payload over the cap.

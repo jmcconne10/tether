@@ -124,4 +124,16 @@ final class TestClock: Sendable {
 
         #expect(store.sessions.count == 1)
     }
+
+    // Moved unchanged from M1's AppStateTests.
+    @Test("A listener failure is reported in words; another running copy gets its own message")
+    func listenerFailureIsDescribed() {
+        let alreadyRunning = makeStore()
+        alreadyRunning.reportListenerFailure(SocketListener.StartError.alreadyRunning)
+        #expect(alreadyRunning.listenerProblem == "Another copy of Tether is already running.")
+
+        let other = makeStore()
+        other.reportListenerFailure(SocketListener.StartError.system(call: "bind", errno: EACCES))
+        #expect(other.listenerProblem == "Can't listen for hooks (bind failed: Permission denied).")
+    }
 }
