@@ -209,4 +209,8 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   they're the checklist prompts and the probe README. `AntigravityFixtureTests` (2 tests) checks names and common
   fields; 129 tests pass. Also seen: the transcript file is `transcript_full.jsonl`, not the documented
   `transcript.jsonl`. No App 2.9.1 fixture (those recordings were deleted before the auto-update was understood).
-- **Next:** step 6 (write-up).
+- **Step 6 done:** research §4.2 has a "Verified in the M4 spike" section and annotated speculation; `docs/protocol.md`
+  §4 Antigravity table validated with notes (event name passed by the hook command, an envelope field for it in M5);
+  ADR 0003 has the threshold rule. CLAUDE.md decision 5 is now partly out of date (USER_CANCELED/ERROR never seen,
+  product detection by process chain, event name argument): proposed edits go to milestone-wrap.
+- **Next:** step 7, cleanup.

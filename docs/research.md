@@ -478,7 +478,7 @@ Sources: [Hooks](https://antigravity.google/docs/hooks/), [ACP](https://antigrav
 - `brain/<uuid>/.system_generated/logs/transcript.jsonl` exists as documented. Its records have `type` values
   `USER_INPUT`, `PLANNER_RESPONSE`, `SYSTEM_MESSAGE`, `ERROR_MESSAGE`, `CHECKPOINT` and `GENERIC`, with
   `status`, `step_index`, `tool_calls` and token counts. I inspected key names only, not contents.
-- **Version puzzle:** the app bundles report 2.9.x/2.10.x, but `daemon/hub_*.json` reports `lsVersion` 2.34–2.40.
+- **Version puzzle** (solved in M4: it's the App version): the app bundles report 2.9.x/2.10.x, but `daemon/hub_*.json` reports `lsVersion` 2.34–2.40.
   The docs' "v2.38.0+" most likely refers to this language-server version. That's unconfirmed, and the M4 spike settles it.
 - `daemon/hub_*.json` files hold `{pid, httpPort, httpsPort, lsVersion, csrfToken}` for a local language-server API.
   Several files exist at once, so **stale files linger** after processes exit.
@@ -487,12 +487,57 @@ Sources: [Hooks](https://antigravity.google/docs/hooks/), [ACP](https://antigrav
   `antigravity-ide` CLI (like VS Code's `code`).
 - Process names: the IDE runs as Electron with "Antigravity IDE Helper" processes.
 
+#### Verified in the M4 spike (2026-12-18: App 2.41.3, IDE 2.10.0, CLI 1.6.0)
+Recorded with `tether-hook antigravity --record` in all three products, running a scripted checklist (plan:
+[M4](../.claude/plans/2026-12-18-m4-antigravity-spike.md); fixtures in `TetherCore/Tests/TetherCoreTests/Fixtures/antigravity/`).
+
+- **Versions.** The App auto-updated from 2.9.1 to 2.41.3 on restart. **2.9.1 sent no `hookEventName`,
+  `rootConversationId`, `cwd` or `lastUserInput`**, and its PreInvocation and PostInvocation payloads had the same fields.
+  2.41.3 sends all of them, so the docs' "v2.38.0+" is the App's own version (now equal to the daemon's `lsVersion`). The IDE
+  bundle is still 2.10.0, but its agent runs the bundled `agy` and sends the new fields. **Hook commands should pass the
+  event name as an argument** (each event has its own command), so older versions still work.
+- **Product detection.** `transcriptPath` is under `~/.gemini/antigravity/` for **both the App and the IDE**, and under
+  `~/.gemini/antigravity-cli/` for the CLI, so the path can't tell App from IDE. The process chain can: the App's hook
+  runs under `language_server` < `Antigravity`; the IDE's under `agy` < `Antigravity IDE Helper (Plugin)` < `Electron`;
+  the CLI's under `agy` < the user's shell, with a tty. The transcript file is `transcript_full.jsonl`.
+- **Headless.** `agy -p` runs hooks too; the hook's parent is `agy` with `-p` in its flags, the same check as Claude.
+- **Undocumented fields:** `invocationNum` and `initialNumSteps` on Pre/PostInvocation, `executionNum` on `Stop`.
+- **Turns.** Every model call sends PreInvocation/PostInvocation; `invocationNum` 0 is the first call of a turn. But a
+  subagent's `send_message` also wakes its parent with invocationNum 0, so that alone isn't proof of a user turn.
+- **SessionStart** fires for each new conversation, including each subagent. **Resuming** a conversation (IDE history,
+  `agy -c`) sends **no SessionStart**, just a PreInvocation with the same `conversationId`.
+- **Stop** came with `terminationReason: "NO_TOOL_CALL"` in every case recorded. `fullyIdle: false` means work continues in
+  the background (an async command, a running subagent); a later Stop with `fullyIdle: true` follows when it's done.
+- **Cancel sends nothing.** Cancelling (App and IDE stop button, CLI Esc) sent no `Stop` and no `USER_CANCELED` in any
+  product. A cancelled model call ends at its PreInvocation; a cancelled command keeps running in the background and
+  finishes normally. `USER_CANCELED` and `ERROR` were never observed.
+- **Tool timing (PreToolUse → PostToolUse).** read_file, invoke_subagent, send_message: 20-35 ms. A sandboxed
+  `run_command` that failed: ~2 s. A command run outside the sandbox without a prompt (CLI): 3.8-5.0 s. Commands go
+  **async** after `args.WaitMsBeforeAsync` (5000 or 10000), at which point PostInvocation and `Stop` (fullyIdle false)
+  arrive; PostToolUse comes when the command really ends.
+- **Approval waits.** PreToolUse fires **before** the approval prompt. Approved after a count of 20: 22.5 s and 22.6 s of
+  silence, no other event from that conversation. The command that prompted had `args.BypassSandbox: true` (the agent
+  retried a sandbox failure "to request explicit user permission"), but the CLI ran such commands without asking, so
+  the flag isn't proof of a prompt. **Deny sends no PostToolUse**: the next event is PostInvocation, then `Stop`.
+- **`ask_question`** arrives as PreToolUse with `toolCall.name: "ask_question"`; its PostToolUse comes when the user
+  answers (`result` like `"Duration: 16s A1: Green"`).
+- **Subagents.** `invoke_subagent` returns at once; the child conversation gets its own SessionStart with the parent's
+  `rootConversationId`, reports back with `send_message`, and ends with its own Stop (fullyIdle true). The parent's
+  Stop is fullyIdle false while the child runs; its last Stop was fullyIdle true in two runs out of three.
+- **Hook mechanics.** One top-level `"tether"` entry with `matcher: "*"` on tool events works in all three products;
+  a command that prints nothing and exits 0 has no visible effect. Antigravity runs each hook with the agent process
+  (`language_server` or `agy`) as the parent of `sh`.
+
 #### Speculation and untested ideas (clearly unconfirmed)
+*Items marked "M4:" were tested in the spike; see the section above.*
 - **Which product fired the hook.** The App, IDE and CLI share the global hooks.json. `transcriptPath`'s prefix
   (`antigravity` / `antigravity-ide` / `antigravity-cli`) should identify the product, and the process tree should confirm it.
+  **M4:** the path splits CLI from App+IDE only; the process chain is needed.
 - **Inferring "waiting for approval".** Candidates:
   1. A `PreToolUse` for a tool that normally prompts (e.g. `run_command`) with no `PostToolUse` after N seconds.
      It's cheap but guesses: slow commands look the same.
+     **M4: chosen.** Slow commands go async and send events by `WaitMsBeforeAsync`, so they don't look the same after all
+     (ADR 0003).
   2. Tether *becomes* the approver for chosen tools. Its `PreToolUse` hook blocks, shows Allow/Deny in the notch and
      returns `auto_approve`/`deny`, or `ask` on timeout so the native prompt takes over. This is accurate, but it changes
      Antigravity's permission behavior, and every matching tool call would ask, even ones policy would auto-allow.
@@ -504,7 +549,9 @@ Sources: [Hooks](https://antigravity.google/docs/hooks/), [ACP](https://antigrav
      ([agent-fleet #1424](https://github.com/k-k1/agent-fleet/issues/1424)). Avoid.
 - **"Needs input":** `PreToolUse` with `toolCall.name == "ask_question"` should mean the agent is asking the user.
   It should be reliable, but it hasn't been tested.
+  **M4:** confirmed in all three products.
 - **Session end:** no hook. Use an idle timeout, and possibly process liveness of the host app.
+  **M4:** confirmed; cancel sends nothing either.
 - **Jump back:** activating the App or IDE by bundle ID will work. Opening the right *conversation* via
   `antigravity://…` is unknown. `antigravity-ide <workspace>` probably focuses the right window, but that's untested.
 - **A VS Code extension inside the Antigravity IDE:** it could see editor windows and terminals, but no documented

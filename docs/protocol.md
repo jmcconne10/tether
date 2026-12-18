@@ -222,21 +222,39 @@ Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
 - `Stop` carries `background_tasks` (an array); a non-empty array sets `outcome.background_work`.
 - `StopFailure` (API errors) hasn't been observed; its fixture is built from the hooks docs.
 
-**Antigravity → TetherEvent** *(to be validated in the M4 spike)*
+**Antigravity → TetherEvent** *(validated in the M4 spike, Dec 2026: App 2.41.3, IDE 2.10.0, CLI 1.6.0; fixtures in
+`Fixtures/antigravity/`)*
+
+The hook command passes the event name (`tether-hook antigravity --event <name>`) because App versions before 2.38 send
+no `hookEventName`. The adapter uses the payload's `hookEventName` when present and the argument otherwise. (M5 adds an optional envelope
+field in §1 that carries the argument; the helper still doesn't interpret it.)
 
 | Antigravity hook | TetherEvent |
 |---|---|
-| `SessionStart` | `session.started` |
-| `PreInvocation` (first after a new `lastUserInput`) | `turn.started` |
+| `SessionStart` | `session.started` (new conversations only: resuming one sends none, so any event can create the session) |
+| `PreInvocation` with `invocationNum == 0` | `turn.started` (also sent when a subagent's message wakes its parent: still *working*, so harmless) |
+| `PreInvocation` (later calls) / `PostInvocation` | ignored, except that they clear a pending tool on deny (below) |
 | `PreToolUse` with `toolCall.name == "ask_question"` | `attention.input` (`confidence: reported`) |
-| `PreToolUse` (other) | `tool.started`; an approval-wait heuristic may later emit `attention.permission` (`confidence: inferred`) |
-| `PostToolUse` | `tool.finished` (clears any inferred approval wait) |
-| `Stop` with `fullyIdle: true`, reason `NO_TOOL_CALL` etc. | `turn.finished` |
-| `Stop` with `fullyIdle: false` | `turn.finished` with `background_work: true` (no alert yet) |
-| `Stop` with `terminationReason: USER_CANCELED` | `turn.interrupted` |
-| `Stop` with `terminationReason: ERROR` | `turn.failed` |
+| `PreToolUse` (other) | `tool.started`. If nothing else arrives in that conversation for `args.WaitMsBeforeAsync` + 1 s (10 s + 1 s when the arg is missing), the app emits `attention.permission` with `confidence: inferred` ([ADR 0003](adr/0003-infer-antigravity-approval-waits.md)) |
+| `PostToolUse` | `tool.finished` (with `tool.error` when `error` isn't empty); clears an inferred approval wait |
+| `Stop` with `fullyIdle: true` | `turn.finished` |
+| `Stop` with `fullyIdle: false` | `turn.finished` with `background_work: true` (no alert yet; a later `Stop` with `fullyIdle: true` follows) |
+| `Stop` with `terminationReason: USER_CANCELED` | `turn.interrupted` (documented, never observed: cancel sends no hook at all) |
+| `Stop` with `terminationReason: ERROR` | `turn.failed` (documented, never observed) |
 | *(no hook)* | `session.ended` via idle timeout |
 
 `session.parent_id = rootConversationId` when it differs from `conversationId`. Subagent conversations roll up
 into their root in the UI.
+
+Antigravity notes, from recorded payloads:
+- **Deny sends no `PostToolUse`.** After a denied tool the next event is `PostInvocation`, then `Stop`. Any later event in
+  the conversation clears a pending tool and its inferred approval wait.
+- **Slow commands go async.** At `WaitMsBeforeAsync` a running command sends `PostInvocation` and `Stop` (fullyIdle false)
+  while still running; `PostToolUse` arrives when it ends. That's why silence past that point means *waiting for approval*.
+- **Cancel sends nothing.** A cancelled turn stays *working* until the next event or the idle timeout.
+- **Product** comes from `host.process_chain`, not `transcriptPath`: `language_server` < `Antigravity` (App), `agy` <
+  `Antigravity IDE Helper (Plugin)` (IDE), `agy` < a shell (CLI). `transcriptPath` is under `~/.gemini/antigravity/` for
+  both App and IDE.
+- **Headless:** `session.interactive = false` when the `agy` process has `-p`/`--print`/`--prompt` in its flags.
+- **Subagents** get their own `SessionStart` and `Stop`. The parent sends `Stop` fullyIdle false while a child runs.
 

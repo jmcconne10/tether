@@ -1,6 +1,6 @@
 # Infer Antigravity approval waits, on by default
 
-- **Status:** Accepted. The threshold value is pending the M4 spike.
+- **Status:** Accepted. Threshold set from the M4 spike (2026-12-18).
 - **Date:** 2026-12-13
 
 When Antigravity waits for the user to approve a tool call, no hook fires, so Tether can't be told
@@ -29,3 +29,22 @@ to the UI. `ask_question` is a reported signal (`needsInput`) and doesn't use th
 - **A heuristic, labeled as inferred, on by default, with a setting to turn it off:** chosen.
 
 Details: [docs/research.md §9](../research.md#9-decisions-from-review-2026-12-13)
+
+## Threshold (M4 spike, 2026-12-18)
+
+Measured in the App, IDE and CLI ([research §4.2](../research.md#42-google-antigravity), "Verified in the M4 spike"):
+
+- PreToolUse fires **before** the approval prompt, and nothing else arrives from that conversation until the user acts
+  (22.5 s and 22.6 s for approvals after a count of 20). A **deny** sends no PostToolUse; the next event is PostInvocation.
+- Tools that run without a prompt finish in 20 ms to 5 s. A slow command goes **async** after
+  `toolCall.args.WaitMsBeforeAsync` (5000 or 10000 ms seen), and Antigravity then sends PostInvocation and `Stop`
+  (fullyIdle false) while it keeps running.
+
+**Rule:** a PreToolUse (other than `ask_question`) followed by **no event at all in the same conversation** for
+`WaitMsBeforeAsync` + 1 s becomes `attention.permission` with `confidence: "inferred"`. When the arg is missing or not a
+number (other tools, future versions), use 10 s + 1 s. Any later event in the conversation clears it. The arg is
+undocumented and tool-specific, so it's only a hint with a fallback, never required.
+
+**Why not a fixed, shorter threshold:** a fixed 6 s alerts sooner but false-alarms on every command taking 6-10 s
+(commands run outside the sandbox without a prompt took up to 5 s). The chosen rule alerts 6-11 s after the prompt
+appears, with almost no false alarms. Decided by the owner (option A of two).
