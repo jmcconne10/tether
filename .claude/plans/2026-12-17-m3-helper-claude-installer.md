@@ -202,3 +202,61 @@ copy of the file is saved for byte comparison.
 | 8 | Menu → **Install Claude Code Hooks**, then quit Tether. In the `tether-a` session, send a prompt | Claude answers normally, with no hook errors or delay | Pass: Claude answered normally; hook command alone: exit 0, no output, 17 ms |
 | 9 | Run Tether again | Hooks stay installed (no notice); the `tether-a` row appears on its next event | Pass: no notice, file unchanged, `tether-a` row reappeared |
 
+
+## Handoff (2026-12-17)
+
+**State:** Claude Code hooks reach Tether through the signed `tether-hook` helper in `Tether.app/Contents/Helpers/`.
+On first launch Tether installs its hooks (11 events, version-gated) and shows a notice with Undo; the menu has
+Install/Uninstall. Undo restores `settings.json` byte for byte when nobody else edited it, and Tether never
+reinstalls by itself afterwards. Headless `claude -p` runs are ignored. 119 tests pass and the app builds.
+
+**"Done when" check:**
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Fresh install → hooks installed → notice shows the change → works | Met | Manual rows 1–4 and 7 (the notice opened behind other windows at first; fixed in `3d4cd29`, passed in row 7) |
+| Undo restores settings.json exactly, and a relaunch doesn't reinstall | Met | Rows 5–7: `cmp` against a copy saved before launch; relaunch left the file and the `declined` record alone |
+| Malformed-file and symlink tests pass | Met | `swift test --package-path TetherCore`: 119 tests passed, 2026-12-17 (`ClaudeInstallerTests`, `ConfigFileStoreTests`) |
+
+**Open issues:**
+- The owner's hooks point at the DerivedData build (`…/Build/Products/Debug/Tether.app/…`). Path repair on launch is
+  unit tested but hasn't been seen on a real move; check it the first time Tether runs from `/Applications`. Two
+  copies of Tether (a dev build and a release) would keep rewriting the path to whichever launched last.
+- Not checked by hand: the `CLAUDE_CONFIG_DIR` login-shell probe, the "version unknown" path (fewer events),
+  and a refused (malformed) settings file in the real app. Unit tests cover the logic.
+- `PostToolUseFailure`'s minimum version (2.1.119) is its first changelog mention, not a confirmed "added in".
+- Known edges, tested and documented: a user's own empty list for an event we hook is dropped on surgical
+  uninstall; CRLF files aren't byte-exact on surgical uninstall. Undo of an unchanged file restores the backup
+  instead, so neither shows in the common case.
+- Each install writes a new backup to `~/Library/Application Support/Tether/backups/`; nothing prunes them.
+- M2 recordings with real prompts are still in `~/Library/Application Support/Tether/recordings/`. Delete when no
+  longer useful.
+- The branch isn't merged into `main` or pushed.
+- Carried from M1/M2: the cross-user peer check can't be unit tested; one connection at a time on the socket (→ M9).
+
+**Deferred:**
+- `tether-hook --record` (payload recording, which lived in the deleted `dev-hook.sh`) → **M4**.
+- Antigravity installer: reuse `OrderedJSON`, `ConfigFileStore`, `InstallStateStore` and the reconcile approach of
+  `ClaudeHookConfig` for `~/.gemini/config/hooks.json` → **M5**. Its command needs an `agent` argument, which
+  `ClaudeHookConfig.command(helperPath:agent:)` already takes.
+- A real Settings window (the menu section stands in) → with M6/M7.
+- Release signing, notarization, `/Applications` install → **M10**.
+
+**Tried and abandoned:**
+- Naming processes from the executable path (`proc_pidpath`): Claude's native binary resolves to a file named
+  after its version, so the helper uses argv[0].
+- Re-encoding the payload inside the helper: it would change number spelling and key order; the helper splices
+  the raw bytes into the envelope instead.
+
+**Next:** start the next session with `/milestone-start`, which finds M4 in the §8 table and reads this handoff.
+
+**Starter prompt for M4** (fallback):
+
+```
+Start milestone M4 from docs/research.md §8 ("Antigravity spike", research code that's thrown away). Read
+CLAUDE.md, the §8 M4 row, docs/research.md §4.2, docs/protocol.md, docs/adr/ (especially 0003), and the Handoff
+section of .claude/plans/2026-12-17-m3-helper-claude-installer.md first. Note: the helper is
+Tether.app/Contents/Helpers/tether-hook and has no --record mode yet. Plan before writing any code: give me the
+plan, save it to .claude/plans/, and wait for my approval. Work on a new branch off main (merge
+m3-helper-claude-installer first if it isn't merged yet).
+```

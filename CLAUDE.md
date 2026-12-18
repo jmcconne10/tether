@@ -13,8 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M3 (`tether-hook` helper + Claude installer) is in progress** on branch
-  `m3-helper-claude-installer`; see `.claude/plans/2026-12-17-m3-helper-claude-installer.md`.
+  without approval. Status: **M3 (`tether-hook` helper + Claude installer) is complete** on branch
+  `m3-helper-claude-installer`; see the Handoff in `.claude/plans/2026-12-17-m3-helper-claude-installer.md`.
+  The next step is milestone M4 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -50,13 +51,16 @@ agent (Claude Code / Antigravity)
   (`agent`, `received_at`, host process info) and sends it. For blocking requests it waits for a reply and
   prints it to stdout. All agent-specific logic lives in the app's adapters, so behavior can change with an
   app update without touching hooks the user has already installed.
+- The helper ships at `Tether.app/Contents/Helpers/tether-hook`. Hook commands use the running copy's absolute
+  path, and each launch repairs that path if the app has moved. ([ADR 0005](docs/adr/0005-helper-in-app-bundle.md))
 - Claude Code also supports `type: "http"` hooks. We don't use them because Antigravity only supports
   `command` hooks and one transport for every agent is simpler.
 
 ### 2. Fail open, always
 Tether must never break or stall an agent.
 - The hook command does nothing when the helper is missing (for example, the app was deleted):
-  `f="…/tether-hook"; [ -x "$f" ] || exit 0; exec "$f" <agent>`.
+  `f='/Applications/Tether.app/Contents/Helpers/tether-hook'; [ -x "$f" ] || exit 0; exec "$f" <agent>`
+  (absolute path, single-quoted for `sh`).
 - If the socket is missing or the app isn't running, exit 0 at once with no output.
 - Blocking waits (permission prompts) get a timeout shorter than the agent's own hook timeout. On timeout,
   exit 0 with no decision so the agent's native prompt takes over.
@@ -124,9 +128,17 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 - If the existing file doesn't parse, **refuse and leave it untouched**. Never fall back to `{}` and overwrite the file.
 - Before the first change, back up the file to `~/Library/Application Support/Tether/backups/`.
 - Write atomically to the symlink's real target, which handles dotfile managers, and keep the file's permissions.
-- Identify Tether's entries by the helper's path. Add or remove only those entries and keep the user's
-  other hooks, even when they share a matcher entry. Re-running the installer must be idempotent.
+- Tether's entries are `command` hooks whose command runs a file named `tether-hook` inside
+  `*.app/Contents/Helpers/`, so a moved or renamed app's entries are still found. Add or remove only those
+  entries and keep the user's other hooks, even when they share a matcher entry. Re-running the installer must
+  be idempotent.
+- Edit JSON with `OrderedJSON` (keeps key order and number spelling, prints like `JSON.stringify(v, null, 2)`),
+  never `JSONSerialization`, which reorders the file.
 - Uninstall must be one click and must restore the file to exactly what it was apart from Tether's entries.
+  Undo and uninstall: if the file still has exactly the bytes Tether last wrote (SHA-256 in `install-state.json`),
+  restore the backup, or delete the file if Tether created it. Otherwise remove only Tether's entries.
+- If the user removes Tether's entries or deletes the file by hand, treat that as declined, and never add the
+  entries back on launch.
 - Every installer gets unit tests covering existing hooks, malformed files, symlinks and repeated installs.
 
 ### 7. Notch window
@@ -140,6 +152,8 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 - On screens without a notch, show a menu-bar-height pill at the top center. Let the user choose a display
   and rebuild the window on `didChangeScreenParametersNotification`, debounced.
 - Make sure there's always a fallback. The menu bar icon is the first UI and stays as a fallback.
+- Any other window Tether opens must use `level = .floating` and `orderFrontRegardless()`. An agent app launched
+  in the background may be refused `activate()`, and its window then opens behind other apps' windows (seen in M3).
 
 ## Conventions
 
@@ -180,8 +194,11 @@ swift test --package-path TetherCore                       # logic tests (Swift 
 xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platform=macOS' build   # the app
 ```
 
-- **Run:** ⌘R in Xcode, or `open` the built `Tether.app` from DerivedData (`xcodebuild … -showBuildSettings`
-  prints `BUILT_PRODUCTS_DIR`). It has no Dock icon; look for the circle in the menu bar.
+- **Run:** the owner doesn't keep the project open in Xcode, so build with the command above, then
+  `open "$(xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR /{print $2}')/Tether.app"`.
+  Quit it with `osascript -e 'quit app id "io.github.jmcconne10.tether"'`. It has no Dock icon; look for the circle in
+  the menu bar. On launch it installs or repairs the Claude Code hooks (`~/Library/Application Support/Tether/install-state.json`
+  records the state; deleting that file makes the next launch a first install).
 - **Send a test event:** `echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
   (a bare payload needs `session_id`; real hooks run `Tether.app/Contents/Helpers/tether-hook claude-code`)
 - **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
