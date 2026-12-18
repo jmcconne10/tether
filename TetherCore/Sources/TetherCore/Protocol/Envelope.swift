@@ -1,7 +1,7 @@
 import Foundation
 
 /// One ancestor of the hook process, nearest first (docs/protocol.md §1).
-public struct ProcessChainEntry: Sendable, Equatable, Decodable {
+public struct ProcessChainEntry: Sendable, Equatable, Codable {
     public var pid: Int32
     public var name: String
     public var bundleID: String?
@@ -20,7 +20,7 @@ public struct ProcessChainEntry: Sendable, Equatable, Decodable {
 
 /// What the hook helper knows about the process that ran the hook. Named `HostInfo` because Foundation
 /// already has a `Host` type.
-public struct HostInfo: Sendable, Equatable, Decodable {
+public struct HostInfo: Sendable, Equatable, Codable {
     public var hookPID: Int32?
     public var processChain: [ProcessChainEntry]?
 
