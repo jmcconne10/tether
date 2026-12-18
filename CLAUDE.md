@@ -68,8 +68,8 @@ output format. Adding an agent means adding an adapter and an installer, with no
   `attention.permission`, `attention.input`, `turn.finished`, `turn.interrupted`, `turn.failed`,
   `session.ended`.
 - Keep the raw payload on the event (`raw`) for debugging, and test with recorded payload fixtures.
-- The full JSON Schema and the per-agent mapping tables are in `docs/research.md` §7. They move to
-  `docs/protocol.md`, which then becomes the source of truth, when the protocol is implemented (M2).
+- The full JSON Schema, the state table and the per-agent mapping tables are in `docs/protocol.md`, the source
+  of truth (moved from `docs/research.md` §7 in M2).
 
 ### 4. Session state is derived in the app
 States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but not yet seen), `ended`.
