@@ -46,9 +46,10 @@ malformed hooks.json silently disables every hook the user has.
    `parent_id` = `rootConversationId` when it differs; `cwd`, `workspace_paths` and `transcript_path` copied over.
    `product` comes from `host.process_chain`: `language_server` with `Antigravity` above it → `antigravity-app`; `agy`
    with `Antigravity IDE Helper (Plugin)` above it → `antigravity-ide`; `agy` otherwise → `antigravity-cli`; unknown →
-   left out. Headless (`-p`, `--print`, `--prompt` on `agy`) → `interactive: false`. `PreInvocation` and
-   `PostInvocation` other than `invocationNum == 0` map to nothing. That's safe for the inference: after a deny and when
-   a command goes async, `Stop` follows right away and clears the pending wait.
+   left out. Headless (`-p`, `--print`, `--prompt` on `agy`) → `interactive: false`. **Every** `PreInvocation` maps to
+   `turn.started`; `PostInvocation` maps to nothing. *(Corrected in step 4: the plan first ignored PreInvocations after
+   `invocationNum == 0`, but the M4 timelines show a command going async sends the next PreInvocation at +0.1 s and
+   `Stop` only 1.7-3.5 s later, after the 11 s guess. Ignoring them would false-alarm on every slow command.)*
 
 3. **The approval-wait inference is agent-agnostic in the core.** The adapter puts a hint on `tool.started`:
    `tool.infer_approval_after_ms` = `args.WaitMsBeforeAsync` + 1000, or 11000 when the arg is missing or not a number
@@ -212,3 +213,9 @@ Docs:
   Deviation: no separate `ApprovalWaitTracker` type; a dictionary in the store does the job with less code. Deadlines
   are measured from the store clock when the event arrives (`received_at` is whole seconds). **Next:** step 4, roll-up and
   per-agent cleanup.
+- **Step 4 in progress. Finding** (2026-12-18), from the M4 scratchpad recordings (metadata-only timelines in this
+  session's scratchpad): a slow command going async sends PostInvocation + PreInvocation at `WaitMsBeforeAsync` + 0.1 s
+  and `Stop` 1.7-3.5 s later (App, IDE). Fixed: every PreInvocation → `turn.started`; replay test of the App timeline
+  added. ADR 0003, protocol §4, research §4.2 and the register (A4, B1, C2, C3) corrected. 161 tests pass. The same
+  timelines confirm the roll-up rule (decision 6): in the App run the parent's last Stop (fullyIdle false) came 0.4 s
+  *before* the child's final Stop.

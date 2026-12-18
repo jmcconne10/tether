@@ -241,8 +241,8 @@ no `hookEventName`. The adapter uses the payload's `hookEventName` when present 
 | Antigravity hook | TetherEvent |
 |---|---|
 | `SessionStart` | `session.started` (new conversations only: resuming one sends none, so any event can create the session) |
-| `PreInvocation` with `invocationNum == 0` | `turn.started` (also sent when a subagent's message wakes its parent: still *working*, so harmless) |
-| `PreInvocation` (later calls) / `PostInvocation` | ignored, except that they clear a pending tool on deny (below) |
+| `PreInvocation` (every model call; `invocationNum` 0 is the first of a turn) | `turn.started`, i.e. *working*. Later calls count too: they're what cancels the approval guess when a command goes async (below). Also sent when a subagent's message wakes its parent. |
+| `PostInvocation` | ignored (not hooked: a PreInvocation or Stop always follows within ~30 ms) |
 | `PreToolUse` with `toolCall.name == "ask_question"` | `attention.input` (`confidence: reported`) |
 | `PreToolUse` (other) | `tool.started`. If nothing else arrives in that conversation for `args.WaitMsBeforeAsync` + 1 s (10 s + 1 s when the arg is missing), the app emits `attention.permission` with `confidence: inferred` ([ADR 0003](adr/0003-infer-antigravity-approval-waits.md)) |
 | `PostToolUse` | `tool.finished` (with `tool.error` when `error` isn't empty); clears an inferred approval wait |
@@ -258,8 +258,9 @@ into their root in the UI.
 Antigravity notes, from recorded payloads:
 - **Deny sends no `PostToolUse`.** After a denied tool the next event is `PostInvocation`, then `Stop`. Any later event in
   the conversation clears a pending tool and its inferred approval wait.
-- **Slow commands go async.** At `WaitMsBeforeAsync` a running command sends `PostInvocation` and `Stop` (fullyIdle false)
-  while still running; `PostToolUse` arrives when it ends. That's why silence past that point means *waiting for approval*.
+- **Slow commands go async.** At `WaitMsBeforeAsync` the agent calls the model again while the command runs: `PostInvocation`
+  and `PreInvocation` arrive at about +0.1 s, `Stop` (fullyIdle false) 1.7-3.5 s later, and `PostToolUse` when the command
+  ends. That's why silence past that point means *waiting for approval*, and why every `PreInvocation` must count as an event.
 - **Cancel sends nothing.** A cancelled turn stays *working* until the next event or the idle timeout.
 - **Product** comes from `host.process_chain`, not `transcriptPath`: `language_server` < `Antigravity` (App), `agy` <
   `Antigravity IDE Helper (Plugin)` (IDE), `agy` < a shell (CLI). `transcriptPath` is under `~/.gemini/antigravity/` for

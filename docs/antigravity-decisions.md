@@ -54,7 +54,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Status:** planned (M5 step 6).
 
 ### A4. No `PostInvocation` hook (Scope)
-- **Assumes:** PostInvocation adds nothing Tether needs (see C2, C3).
+- **Assumes:** PostInvocation adds nothing Tether needs: a PreInvocation or Stop follows it within ~30 ms (M4 timelines).
 - **Reason:** it fires after every model call, so skipping it saves a helper launch per call.
 - **Re-check:** if a future version puts something useful on PostInvocation (e.g. an error), add it back.
 - **Status:** planned (M5 step 6).
@@ -67,12 +67,14 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 
 ## Mapping hooks to states
 
-### B1. A turn starts at `PreInvocation` with `invocationNum == 0` (Workaround)
-- **Assumes:** there's no "user submitted a prompt" hook; every model call sends PreInvocation, and `invocationNum`
-  (undocumented) is 0 on the first call of a turn. A subagent's `send_message` also wakes its parent with 0, which is
-  harmless (still *working*).
-- **Reason:** the only signal that a turn began.
-- **Re-check:** `invocationNum` still exists and resets per turn. If Antigravity adds a prompt-submit hook, use it.
+### B1. Every `PreInvocation` means *working* (Workaround)
+- **Assumes:** there's no "user submitted a prompt" hook; every model call sends PreInvocation (`invocationNum`,
+  undocumented, is 0 on the first call of a turn). When a command goes async at `WaitMsBeforeAsync`, the next model
+  call's PreInvocation is the **first** event (+0.1 s); `Stop` comes 1.7-3.5 s later.
+- **Reason:** it's the only "turn began" signal, and later calls must count too, or every slow command would raise a
+  false approval guess (C2). Found in M5 from the M4 App and IDE timelines; the M5 plan first said to ignore later calls.
+- **Re-check:** a slow command (`sleep 15`) still sends PreInvocation before the guess would fire (about 1 s of margin).
+  If Antigravity adds a prompt-submit hook, use it for turn starts.
 - **Status:** built (`AntigravityAdapter`).
 
 ### B2. Any event can create a session (Workaround)
@@ -123,15 +125,15 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 
 ### C2. Threshold = `toolCall.args.WaitMsBeforeAsync` + 1 s, fallback 11 s (Heuristic)
 - **Assumes:** a command that runs without a prompt either finishes within `WaitMsBeforeAsync` (undocumented; 5000 or
-  10000 seen) or goes async at that point, sending PostInvocation and `Stop` (fullyIdle false). So silence past it
-  means a prompt.
+  10000 seen) or goes async at that point, calling the model again (PostInvocation + PreInvocation at +0.1 s; `Stop` only
+  1.7-3.5 s later). So silence past it means a prompt, **as long as PreInvocation counts as an event** (B1).
 - **Reason:** a fixed 6 s threshold false-alarmed on 6-10 s commands; owner chose this rule (ADR 0003, option A).
 - **Re-check:** the arg still exists; slow commands still go async at it.
 - **Status:** hint built (`AntigravityAdapter.approvalGuessDelayMs`; values outside 0-10 min use the fallback); timer built (`SessionStore`; deadline measured from when the app receives the event).
 
 ### C3. A deny is cleared by any later event (Workaround)
 - **Assumes:** a deny sends **no PostToolUse**; the next events are PostInvocation, then Stop.
-- **Reason:** Stop arrives right after a deny, so it clears the guess even though PostInvocation isn't hooked (A4).
+- **Reason:** after a deny the agent calls the model again (PreInvocation) and then stops, so the guess clears at once.
 - **Re-check:** what follows a deny.
 - **Status:** built (`SessionStore.apply` clears the pending tool on any event in the session).
 

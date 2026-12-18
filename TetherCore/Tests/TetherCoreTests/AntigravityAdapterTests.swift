@@ -223,3 +223,17 @@ extension AntigravityAdapterTests {
         #expect(adapter.normalize(envelope, id: eventID, now: now) == nil)
     }
 }
+
+extension AntigravityAdapterTests {
+    // M4 recordings: a command that goes async sends PostInvocation + PreInvocation (next model call) at
+    // WaitMsBeforeAsync, but Stop 1.7-3.5 s later, after the approval guess would fire. So every model call has to
+    // count as activity (docs/antigravity-decisions.md B1, C2).
+    @Test("Every PreInvocation means the agent is working, not just the first of a turn", arguments: [0.0, 1, 2])
+    func everyPreInvocationIsWork(invocation: Double) throws {
+        var envelope = try Fixture.envelope("antigravity", "PreInvocation")
+        guard case .object(var fields) = envelope.payload else { return }
+        fields["invocationNum"] = .number(invocation)
+        envelope.payload = .object(fields)
+        #expect(adapter.normalize(envelope, id: eventID, now: now)?.kind == .turnStarted)
+    }
+}

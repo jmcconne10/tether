@@ -37,8 +37,11 @@ Measured in the App, IDE and CLI ([research §4.2](../research.md#42-google-anti
 - PreToolUse fires **before** the approval prompt, and nothing else arrives from that conversation until the user acts
   (22.5 s and 22.6 s for approvals after a count of 20). A **deny** sends no PostToolUse; the next event is PostInvocation.
 - Tools that run without a prompt finish in 20 ms to 5 s. A slow command goes **async** after
-  `toolCall.args.WaitMsBeforeAsync` (5000 or 10000 ms seen), and Antigravity then sends PostInvocation and `Stop`
-  (fullyIdle false) while it keeps running.
+  `toolCall.args.WaitMsBeforeAsync` (5000 or 10000 ms seen), and Antigravity then calls the model again while it keeps running:
+  PostInvocation and the next PreInvocation arrive at about `WaitMsBeforeAsync` + 0.1 s, and `Stop` (fullyIdle false) only
+  1.7-3.5 s later. *(Corrected in M5, 2026-12-18, from the M4 App and IDE timelines: the first version of this ADR said
+  Stop arrived at `WaitMsBeforeAsync`. The rule below is unchanged, but it only works because every PreInvocation counts
+  as an event; see [the decisions register](../antigravity-decisions.md), B1 and C2.)*
 
 **Rule:** a PreToolUse (other than `ask_question`) followed by **no event at all in the same conversation** for
 `WaitMsBeforeAsync` + 1 s becomes `attention.permission` with `confidence: "inferred"`. When the arg is missing or not a

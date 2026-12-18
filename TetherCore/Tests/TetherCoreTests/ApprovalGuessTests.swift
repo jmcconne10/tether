@@ -152,4 +152,38 @@ import Testing
         #expect(store.sessions[Self.key]?.attentionIsInferred == false)
         #expect(store.sessions[SessionKey(agent: "antigravity", id: "c3")]?.state == .needsPermission)
     }
+
+    /// A fixture through the real adapter, as the app would see it.
+    func antigravity(_ fixture: String, changes: [String: JSONValue] = [:]) throws -> TetherEvent {
+        var envelope = try Fixture.envelope("antigravity", fixture, receivedAt: clock.now)
+        if case .object(var fields) = envelope.payload {
+            for (key, value) in changes { fields[key] = value }
+            envelope.payload = .object(fields)
+        }
+        return try #require(AntigravityAdapter().normalize(envelope, id: UUID(), now: clock.now))
+    }
+
+    // Recorded in M4 (App run, `sleep 15` without a prompt): PreToolUse at 0; at WaitMsBeforeAsync (10 s) the command goes
+    // async and the agent calls the model again (PostInvocation +10.06 s, PreInvocation +10.09 s); Stop (fullyIdle false)
+    // only at +11.77 s, after the 11 s guess would fire; PostToolUse when the command ends.
+    @Test("A slow command that goes async without a prompt never shows a guess (M4 App timeline)")
+    func slowCommandNoGuess() throws {
+        let store = makeStore()
+        let conversation = "00000000-0000-4000-8000-000000000004"
+        let key = SessionKey(agent: "antigravity", id: conversation)
+        store.apply(try antigravity("PreToolUse-run_command-sleep15"))
+        clock.advance(by: 10.09)
+        store.apply(try antigravity("PreInvocation", changes: ["conversationId": .string(conversation),
+                                                               "invocationNum": .number(1)]))
+        clock.advance(by: 0.91)
+        store.fireDueApprovalWaits()
+        #expect(store.sessions[key]?.state == .working)
+
+        clock.advance(by: 0.77)
+        store.apply(try antigravity("Stop-not_fullyIdle"))
+        clock.advance(by: 4)
+        store.fireDueApprovalWaits()
+        #expect(store.sessions[key]?.state == .working)
+        #expect(store.sessions[key]?.attentionIsInferred == false)
+    }
 }

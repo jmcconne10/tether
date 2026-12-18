@@ -37,8 +37,9 @@ public struct AntigravityAdapter: AgentAdapter {
         switch hookName {
         case "SessionStart": kind = .sessionStarted
         case "PreInvocation":
-            // Every model call sends one; invocationNum 0 is the first call of a turn. Later calls add nothing.
-            guard case .number(0) = fields["invocationNum"] else { return nil }
+            // Every model call sends one (invocationNum 0 is the first of a turn). All count as work: when a command goes
+            // async the next call's PreInvocation is the first event (Stop comes 1.7-3.5 s later), and it must cancel
+            // the approval guess (M4 recordings; docs/antigravity-decisions.md B1, C2).
             kind = .turnStarted
         case "PreToolUse" where toolName == Self.askQuestion:
             kind = .attentionInput
@@ -59,8 +60,7 @@ public struct AntigravityAdapter: AgentAdapter {
             let background = kind == .turnFinished && fields["fullyIdle"] == .bool(false)
             outcome = .init(reason: reason, error: error, backgroundWork: background ? true : nil)
         default:
-            // PostInvocation, and anything newer. Ignoring PostInvocation is safe for the approval guess: after a
-            // deny or an async command, Stop follows right away and clears it.
+            // PostInvocation (always followed by a PreInvocation or Stop within ~30 ms), and anything newer.
             return nil
         }
 

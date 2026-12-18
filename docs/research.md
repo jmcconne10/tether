@@ -513,8 +513,9 @@ Recorded with `tether-hook antigravity --record` in all three products, running 
   finishes normally. `USER_CANCELED` and `ERROR` were never observed.
 - **Tool timing (PreToolUse → PostToolUse).** read_file, invoke_subagent, send_message: 20-35 ms. A sandboxed
   `run_command` that failed: ~2 s. A command run outside the sandbox without a prompt (CLI): 3.8-5.0 s. Commands go
-  **async** after `args.WaitMsBeforeAsync` (5000 or 10000), at which point PostInvocation and `Stop` (fullyIdle false)
-  arrive; PostToolUse comes when the command really ends.
+  **async** after `args.WaitMsBeforeAsync` (5000 or 10000), at which point PostInvocation and the next PreInvocation
+  arrive (+0.1 s), then `Stop` (fullyIdle false) 1.7-3.5 s later; PostToolUse comes when the command really ends. *(Stop
+  timing corrected in M5 from the App and IDE timelines.)*
 - **Approval waits.** PreToolUse fires **before** the approval prompt. Approved after a count of 20: 22.5 s and 22.6 s of
   silence, no other event from that conversation. The command that prompted had `args.BypassSandbox: true` (the agent
   retried a sandbox failure "to request explicit user permission"), but the CLI ran such commands without asking, so
