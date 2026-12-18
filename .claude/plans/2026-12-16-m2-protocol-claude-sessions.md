@@ -160,9 +160,9 @@ Quit the M1 build first, then run the new one (⌘R in Xcode, or open it from De
 
 | # | Do | Expect | Result |
 |---|---|---|---|
-| 1 | `mkdir -p /tmp/tether-a /tmp/tether-b`; start `claude` in each, in two terminal windows | Two rows, `tether-a` and `tether-b`, both Idle | |
+| 1 | `mkdir -p /tmp/tether-a /tmp/tether-b`; in two terminal windows run `claude` in `tether-a` and `claude --permission-mode default` in `tether-b` | Two rows, `tether-a` and `tether-b`, both Idle | |
 | 2 | In `tether-a`, ask for something short | Its row goes Working…, then Finished; icon becomes a checkmark | |
 | 3 | Click the `tether-a` row | It goes back to Idle | |
-| 4 | In `tether-b`, `claude --permission-mode default`, ask it to `run touch x.txt`, don't answer yet | `tether-b` shows Needs permission; icon is a raised hand | |
+| 4 | In `tether-b`, ask it to `run touch x.txt` and don't answer the prompt | `tether-b` shows Needs permission; icon is a raised hand | |
 | 5 | In `tether-a`, type `/exit` | `tether-a` disappears at once | |
 | 6 | Close `tether-b`'s terminal window without exiting Claude | `tether-b` disappears within about 15 s | |
