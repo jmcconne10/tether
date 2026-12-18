@@ -162,9 +162,9 @@ Session states and transitions (derived in `SessionStore`):
 | `turn.started`, `tool.started`, `tool.finished` | `working` | no (clears earlier alerts) |
 | `attention.permission` | `needsPermission` | **yes** |
 | `attention.input` | `needsInput` | **yes**, except reason `idle` while `finished` or `idle` (no change) |
-| `turn.finished` | `finished` (until seen or dismissed, then `idle`) | **yes**, unless `background_work` |
+| `turn.finished` | `finished` (until seen or dismissed, then `idle`); stays `working` if `background_work` | **yes**, unless `background_work` |
 | `turn.interrupted` | `idle` | no (the user did it) |
-| `turn.failed` | `finished` with error | **yes** |
+| `turn.failed` | `finished` with error (`outcome.error`, else `outcome.reason`) | **yes** |
 | `session.ended`, dead process, idle timeout | removed | no |
 
 Why `idle` input is special: Claude's `idle_prompt` notification arrives about 60 s after a turn ends and means
