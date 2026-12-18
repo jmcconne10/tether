@@ -1,0 +1,113 @@
+# M4: Antigravity spike (plan)
+
+- **Date:** 2026-12-18
+- **Branch:** `m4-antigravity-spike` (off `main`, after fast-forwarding M3 into it)
+- **Source:** `docs/research.md` §8 (M4 row), §4.2, §9 (decision 3); ADR 0003; `docs/protocol.md` §4; M3 Handoff
+- **Status:** Approved 2026-12-18
+
+## Goal
+
+Learn how Antigravity's hooks really behave in the App, the IDE and the `agy` CLI, from real payloads, before
+writing the adapter (M5). The spike code that does the analysis gets thrown away. The recorder itself stays,
+because the M3 Handoff moved `tether-hook --record` here and future agents will need it too.
+
+**Done when** (from §8): fixtures are saved, §4.2 and `docs/protocol.md` §4 are updated with facts, and a
+decision has been made on the approval-wait approach (ADR 0003's threshold, or a change to the ADR).
+
+**Out of scope:** the `AntigravityAdapter`, the installer, the inferred-approval timer and any UI (all M5).
+Changes to `SessionStore`. Reading undocumented internals such as `transcript.jsonl` contents,
+`daemon/hub_*.json` or `conversation_summaries.db` (CLAUDE.md 5). The only exception is reading key *names* or
+version numbers to settle the version puzzle, labeled as such.
+
+## Questions the spike must answer
+
+1. **Approval waits (the main one).** Does `PreToolUse` fire *before* the approval prompt, or only after the
+   user approves? If it fires after, ADR 0003's heuristic can't work and needs a new decision. If before,
+   what are the PreToolUse→PostToolUse gaps for (a) prompted commands, approved after a deliberate wait,
+   (b) auto-run tools such as `read_file`, and (c) slow auto-run commands (`sleep 15`)? What threshold
+   separates (a) from (b) without too many false alarms on (c)? What happens on **deny**: a `PostToolUse` with an
+   `error`, or nothing?
+2. **`Stop`:** `fullyIdle`, `terminationReason` (`NO_TOOL_CALL`, `USER_CANCELED`, `ERROR`) and
+   `continuationActive`, as seen on a normal finish, a cancel and (if one can be caused) an error.
+3. **`ask_question`:** does it arrive as `PreToolUse` with `toolCall.name == "ask_question"`, and when does
+   `PostToolUse` arrive (after the user answers?).
+4. **Subagents:** `rootConversationId` vs `conversationId` for an `invoke_subagent` call. Does the subagent get
+   its own `SessionStart` and `Stop`?
+5. **Turn start:** is `PreInvocation` + a changed `lastUserInput` a reliable turn start? Does `SessionStart`
+   fire once per conversation, and on resume?
+6. **Product detection:** do the `transcriptPath` prefixes (`antigravity`, `antigravity-ide`,
+   `antigravity-cli`) and the helper's `host.process_chain` identify App, IDE and CLI?
+7. **Versions:** do `rootConversationId` and `PostToolUse.result` appear in all three products installed here
+   (App 2.9.1, IDE 2.10.0, CLI 1.6.0)? That settles whether the docs' "App v2.38.0+" means the language-server
+   version.
+8. **Hook mechanics:** a top-level `"tether"` entry works alongside others; a hook that prints nothing and exits 0
+   is harmless; the cwd and environment the hook runs with; whether hooks.json is re-read live or needs a restart.
+
+## Key decisions in this plan
+
+1. **`tether-hook <agent> --record`** writes each payload, wrapped in the normal v1 envelope, to
+   `~/Library/Application Support/Tether/recordings/<agent>/<received_at_ms>-<hookEventName>.json` (directory
+   `0700`, files `0600`). It doesn't touch the socket, so the app needs no Antigravity support yet. It still
+   always exits 0 with no output, and any write failure is silent. Timing: the envelope's `received_at` is
+   whole seconds, which is too coarse for gap measurement, so the record mode adds a `recorded_at_ms` field
+   to the file (a recording field only, not part of the protocol). The logic goes in `HookHelper` with unit
+   tests (`tdd`), and `main.swift` only passes the flag through.
+2. **hooks.json by hand, no installer.** I add one top-level `"tether"` entry to `~/.gemini/config/hooks.json`
+   (the file doesn't exist yet, so I create it), hooking all six events, with `matcher: "*"` on the tool events.
+   The command has the CLAUDE.md fail-open shape and points at the DerivedData build:
+   `f='…/Tether.app/Contents/Helpers/tether-hook'; [ -x "$f" ] || exit 0; exec "$f" antigravity --record`,
+   `"timeout": 5`. At the end of the milestone I delete the file again (it didn't exist before), so no
+   Antigravity hooks are left behind until M5's installer.
+3. **Privacy of recordings.** Raw recordings contain prompts, tool args and results. They stay in the
+   gitignored support folder. Committed fixtures in `TetherCore/Tests/TetherCoreTests/Fixtures/antigravity/`
+   are **scrubbed copies**: prompts, args, results and home paths are replaced by placeholders, structure and
+   keys are kept. I scrub them with a jq filter and you look over them before they're committed.
+4. **Analysis is throwaway.** The scripts that pair PreToolUse/PostToolUse by `toolCall.id` and print gaps are
+   jq one-offs in the scratchpad, not committed. Their results (a table of gaps) go into `docs/research.md` §4.2.
+5. **Scenarios are scripted** so the timing data is comparable across products. You run them; I give you a
+   checklist with exact prompts. To force a real approval prompt, the scenario uses a command that isn't in
+   your Antigravity allow list (e.g. `touch /tmp/tether-probe-<n>`), and you approve it after counting to ~20.
+
+## Files
+
+- `TetherCore/Sources/TetherCore/Hook/HookHelper.swift`: parse `--record`, build the recording file.
+- `TetherCore/Sources/TetherCore/Hook/PayloadRecorder.swift` (new): writes the file (injected file system and clock).
+- `TetherCore/Sources/TetherCore/SupportPaths.swift`: `recordingsDirectory(agent:)`.
+- `TetherCore/Tests/TetherCoreTests/HookHelperTests.swift`, `PayloadRecorderTests.swift` (new).
+- `Tether/tether-hook/main.swift`: pass the flag.
+- `~/.gemini/config/hooks.json` (outside the repo; created, then deleted at the end).
+- `TetherCore/Tests/TetherCoreTests/Fixtures/antigravity/*.json` (scrubbed).
+- `docs/research.md` §4.2 (facts, timing table, version answer), `docs/protocol.md` §4 (Antigravity table
+  validated, notes like the Claude ones), ADR 0003 (threshold, or superseded by a new ADR if the heuristic fails).
+
+## Steps
+
+1. **Recorder (TDD).** `--record` in `HookHelper` + `PayloadRecorder`, unit tests for: file name and location,
+   permissions, `recorded_at_ms`, invalid payloads skipped, unwritable directory doesn't crash, no socket use.
+   Build the app so the helper in `Contents/Helpers` has the flag.
+2. **Install the probe hook** in `~/.gemini/config/hooks.json` by hand (show you the file first). Smoke test
+   with `agy` from a terminal (one trivial prompt) and confirm a recording lands.
+3. **Manual recording session (you).** For each of App, IDE, CLI, run the checklist: plain answer; a
+   `read_file`; a prompted command approved after ~20 s; a prompted command denied; `sleep 15` auto-run (if your
+   policy allows it, otherwise approved immediately and noted); an `ask_question`; a cancel mid-turn; a
+   subagent; a second turn in the same conversation; resuming an old conversation. I pause here for you.
+4. **Analyze.** Pair events, compute gaps, answer questions 1–8, note anything surprising.
+5. **Fixtures.** Scrub and save one fixture per distinct event shape (per product where they differ). You
+   review them.
+6. **Write up.** Update §4.2 (move items from "speculation" to "observed", with the timing table),
+   `docs/protocol.md` §4, and ADR 0003 (threshold value, or a new ADR if the heuristic doesn't work).
+7. **Clean up.** Delete `~/.gemini/config/hooks.json`. Keep or delete raw recordings (your call), then wrap with
+   `/milestone-wrap`.
+
+## Open questions
+
+1. Should the raw recordings be kept after the milestone (gitignored, local only) or deleted once fixtures are
+   scrubbed? I'll keep them until wrap unless you say otherwise. Default: ask at wrap.
+
+## Progress
+
+- **Step 1 done** (2026-12-18): `tether-hook <agent> --record` writes `recordings/<agent>/<ms>-<hook pid>-<event>.json`
+  (envelope + `recorded_at_ms`, folder 0700, file 0600, O_EXCL, no socket use). `PayloadRecorder` + 5 tests; 124 tests
+  pass; app builds; smoke-tested the built helper by hand (exit 0, no output).
+- **Next:** step 2, the probe hook in `~/.gemini/config/hooks.json` and a smoke test. `agy -p` (print mode) exists, so the
+  checklist adds a headless run to see what it looks like to the helper (CLAUDE.md: never block headless runs).

@@ -7,6 +7,11 @@ public enum SupportPaths {
         supportFolder(home: home) + "/tether.sock"
     }
 
+    /// Where `tether-hook <agent> --record` saves payloads, one subfolder per agent. Local only, never committed.
+    public static func recordingsFolder(home: String = NSHomeDirectory()) -> String {
+        supportFolder(home: home) + "/recordings"
+    }
+
     /// Holds the socket, config backups and install-state.json.
     public static func supportFolder(home: String = NSHomeDirectory()) -> String {
         home + "/Library/Application Support/Tether"

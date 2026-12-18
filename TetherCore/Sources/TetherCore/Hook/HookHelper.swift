@@ -11,12 +11,16 @@ public enum HookHelper {
     static let maxChainLength = 12
 
     /// Everything the helper does after reading stdin. `arguments` is the helper's argv
-    /// (`tether-hook <agent>`); `parentPID` is the process that ran the hook (usually `sh`).
+    /// (`tether-hook <agent> [--record]`); `parentPID` is the process that ran the hook (usually `sh`).
+    /// With `--record` the envelope goes to a file under `recordingsRoot` instead of the socket (PayloadRecorder).
     public static func run(arguments: [String], stdin: Data, socketPath: String, hookPID: Int32, parentPID: Int32,
-                           now: Date, inspector: some ProcessInspector, sender: some EnvelopeSender) {
+                           now: Date, inspector: some ProcessInspector, sender: some EnvelopeSender,
+                           recordingsRoot: String = SupportPaths.recordingsFolder()) {
         guard arguments.count > 1 else { return }
+        let record = arguments.dropFirst(2).contains("--record")
         // No socket means the app isn't running: stop before doing any work, so the agent isn't slowed down.
-        guard FileManager.default.fileExists(atPath: socketPath) else { return }
+        // Recording doesn't need the app.
+        guard record || FileManager.default.fileExists(atPath: socketPath) else { return }
 
         var chain: [ProcessChainEntry] = []
         var tty: String?
@@ -31,7 +35,12 @@ public enum HookHelper {
 
         let host = HostInfo(hookPID: hookPID, processChain: chain, tty: tty)
         guard let data = envelope(agent: arguments[1], payload: stdin, host: host, receivedAt: now) else { return }
-        sender.send(data, toSocketAt: socketPath)
+        if record {
+            PayloadRecorder.write(envelope: data, payload: String(decoding: stdin, as: UTF8.self), agent: arguments[1],
+                                  hookPID: hookPID, now: now, root: recordingsRoot)
+        } else {
+            sender.send(data, toSocketAt: socketPath)
+        }
     }
 
     /// Builds the envelope bytes, or nil if the payload shouldn't be sent (empty, too big, not a JSON object,

@@ -1,4 +1,4 @@
-// tether-hook: the small helper that agent hooks run (CLAUDE.md decision 1). Usage: `tether-hook <agent>`.
+// tether-hook: the small helper that agent hooks run (CLAUDE.md decision 1). Usage: `tether-hook <agent> [--record]`.
 // It wraps the hook's stdin JSON in an envelope and sends it to Tether. All logic is in TetherCore's HookHelper,
 // where it's unit tested. Always exits 0 with no output, so it can never block or break the agent (decision 2).
 
