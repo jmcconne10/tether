@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/Users/dev/projects/demo",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Read README.md and summarize it in one line",
+  "modelName": "gemini-4-neon-high",
+  "result": "Showing lines 1-4 of 4\n1: # Tether probe\n2: \n3: A throwaway folder for recording Antigravity hook payloads (Tether M4).\n4: Delete it when M4 is done.",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 4,
+  "toolCall": {
+    "args": {
+      "Path": "/Users/dev/projects/demo/README.md"
+    },
+    "id": "call_0000000000000000003",
+    "name": "read_file"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

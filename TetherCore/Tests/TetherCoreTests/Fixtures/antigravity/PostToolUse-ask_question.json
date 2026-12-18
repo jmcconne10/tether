@@ -1,0 +1,34 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000002",
+  "conversationId": "00000000-0000-4000-8000-000000000002",
+  "cwd": "/Users/dev/projects/demo",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Use your ask_question tool to ask me which color I prefer, then reply with my answer",
+  "modelName": "gemini-4-neon-high",
+  "result": "Duration: 16s\nA1: Green",
+  "rootConversationId": "00000000-0000-4000-8000-000000000002",
+  "stepIdx": 26,
+  "toolCall": {
+    "args": {
+      "questions": [
+        {
+          "is_multi_select": false,
+          "options": [
+            "(Recommended) Blue",
+            "Green",
+            "Red",
+            "Yellow"
+          ],
+          "question": "Which color do you prefer?"
+        }
+      ]
+    },
+    "id": "call_0000000000000000001",
+    "name": "ask_question"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000002/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

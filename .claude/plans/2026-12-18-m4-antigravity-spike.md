@@ -199,4 +199,14 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   fullyIdle false. Approval waits: 22.5-22.6 s of silence (owner counted to 20); denies: silence until PostInvocation
   (6.3 s, 18 s). Rule that separates them: **a PreToolUse followed by no event at all in that conversation**; an
   auto-run command either finishes or goes async within WaitMsBeforeAsync.
-- **Next:** owner decides the threshold (decision needed), then fixtures (step 5).
+- **Decision (owner, 2026-12-18): option A.** Inferred approval wait fires when a PreToolUse gets no further event in
+  its conversation for `args.WaitMsBeforeAsync` + 1 s, falling back to 10 s + 1 s when the arg is missing (it's an
+  undocumented, tool-specific arg, used as a hint only). Rejected: a fixed 6 s (false alarms on 6-10 s commands).
+  Goes into ADR 0003 in step 6.
+- **Step 5 done (owner approved the fixtures):** 19 payloads in `Fixtures/antigravity/` (one per
+  event shape, from the CLI, App and IDE runs), scrubbed: 4 conversation UUIDs and 7 tool-call ids mapped to
+  placeholders, home paths to `/Users/dev`, the probe folder to `/Users/dev/projects/demo`. Prompts and results kept:
+  they're the checklist prompts and the probe README. `AntigravityFixtureTests` (2 tests) checks names and common
+  fields; 129 tests pass. Also seen: the transcript file is `transcript_full.jsonl`, not the documented
+  `transcript.jsonl`. No App 2.9.1 fixture (those recordings were deleted before the auto-update was understood).
+- **Next:** step 6 (write-up).

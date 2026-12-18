@@ -1,0 +1,18 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004",
+  "continuationActive": false,
+  "conversationId": "00000000-0000-4000-8000-000000000004",
+  "cwd": "/Users/dev/projects/demo",
+  "error": "",
+  "executionNum": 0,
+  "fullyIdle": false,
+  "hookEventName": "Stop",
+  "lastUserInput": "Run the shell command: sleep 15 && echo done",
+  "modelName": "gemini-4-neon-high",
+  "rootConversationId": "00000000-0000-4000-8000-000000000004",
+  "terminationReason": "NO_TOOL_CALL",
+  "transcriptPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

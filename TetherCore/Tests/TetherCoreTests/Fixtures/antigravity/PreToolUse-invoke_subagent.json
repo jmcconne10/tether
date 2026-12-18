@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/Users/dev/projects/demo",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "Use a subagent to read README.md and tell me its first line.",
+  "modelName": "gemini-4-neon-high",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 26,
+  "toolCall": {
+    "args": {
+      "Prompt": "Read the file /Users/dev/projects/demo/README.md and report back its exact first line.",
+      "Role": "README Reader",
+      "TypeName": "research"
+    },
+    "id": "call_0000000000000000002",
+    "name": "invoke_subagent"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

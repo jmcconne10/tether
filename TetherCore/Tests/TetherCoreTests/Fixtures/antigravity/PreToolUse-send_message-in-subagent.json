@@ -1,0 +1,22 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000003",
+  "conversationId": "00000000-0000-4000-8000-000000000003",
+  "cwd": "/Users/dev/projects/demo",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "",
+  "modelName": "gemini-4-neon-high",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 4,
+  "toolCall": {
+    "args": {
+      "Message": "The exact first line of /Users/dev/projects/demo/README.md is:\n# Tether probe",
+      "Recipient": "00000000-0000-4000-8000-000000000001"
+    },
+    "id": "call_0000000000000000007",
+    "name": "send_message"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000003/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

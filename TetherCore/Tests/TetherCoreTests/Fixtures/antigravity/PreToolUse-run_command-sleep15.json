@@ -1,0 +1,24 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004",
+  "conversationId": "00000000-0000-4000-8000-000000000004",
+  "cwd": "/Users/dev/projects/demo",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "Run the shell command: sleep 15 && echo done",
+  "modelName": "gemini-4-neon-high",
+  "rootConversationId": "00000000-0000-4000-8000-000000000004",
+  "stepIdx": 20,
+  "toolCall": {
+    "args": {
+      "CommandLine": "sleep 15 && echo done",
+      "NotificationTimeoutSeconds": 60,
+      "WaitMsBeforeAsync": 10000,
+      "toolSummary": "Sleep 15 seconds and echo done"
+    },
+    "id": "call_0000000000000000006",
+    "name": "run_command"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

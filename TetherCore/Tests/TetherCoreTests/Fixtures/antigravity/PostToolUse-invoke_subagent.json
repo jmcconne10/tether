@@ -1,0 +1,25 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/Users/dev/projects/demo",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Use a subagent to read README.md and tell me its first line.",
+  "modelName": "gemini-4-neon-high",
+  "result": "Created the following subagent:\n{\n  \"conversationId\": \"00000000-0000-4000-8000-000000000003\",\n  \"logAbsoluteUri\": \"file:///Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000003/.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///Users/dev/projects/demo\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 26,
+  "toolCall": {
+    "args": {
+      "Prompt": "Read the file /Users/dev/projects/demo/README.md and report back its exact first line.",
+      "Role": "README Reader",
+      "TypeName": "research"
+    },
+    "id": "call_0000000000000000002",
+    "name": "invoke_subagent"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}

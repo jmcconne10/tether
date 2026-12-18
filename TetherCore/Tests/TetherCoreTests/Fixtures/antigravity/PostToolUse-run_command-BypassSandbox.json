@@ -1,0 +1,26 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004",
+  "conversationId": "00000000-0000-4000-8000-000000000004",
+  "cwd": "/Users/dev/projects/demo",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Run the shell command: touch /tmp/demo-probe-1",
+  "modelName": "gemini-4-neon-high",
+  "result": "Command exited with code 0.\n\nNo output from the command.",
+  "rootConversationId": "00000000-0000-4000-8000-000000000004",
+  "stepIdx": 10,
+  "toolCall": {
+    "args": {
+      "BypassSandbox": true,
+      "CommandLine": "touch /tmp/demo-probe-1",
+      "WaitMsBeforeAsync": 5000,
+      "toolSummary": "Create demo-probe-1 temp file"
+    },
+    "id": "call_0000000000000000004",
+    "name": "run_command"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000004/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/Users/dev/projects/demo"
+  ]
+}
