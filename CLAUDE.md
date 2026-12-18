@@ -18,8 +18,11 @@ as equally important as Claude Code, not as an afterthought.
   The next step is milestone M3 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
-- End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
-  rather than staying in the chat.
+- Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
+  starts the next milestone or resumes the one in progress. End each milestone with `/milestone-wrap`, which
+  marks it Done there, so conclusions land in files rather than staying in the chat.
+- Keep the **Progress** section of the milestone's plan current after every step (what's done, what's next,
+  deviations from the plan). It's how a fresh session resumes a milestone that's in progress.
 
 ## Reference projects and licensing (strict)
 
