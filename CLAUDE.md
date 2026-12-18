@@ -183,6 +183,6 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
 - **Run:** ⌘R in Xcode, or `open` the built `Tether.app` from DerivedData (`xcodebuild … -showBuildSettings`
   prints `BUILT_PRODUCTS_DIR`). It has no Dock icon; look for the circle in the menu bar.
 - **Send a test event:** `echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"`
-  (a bare payload needs `session_id`; real hooks go through `scripts/dev-hook.sh` until M3)
+  (a bare payload needs `session_id`; real hooks run `Tether.app/Contents/Helpers/tether-hook claude-code`)
 - **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
   (use the full path: in zsh, `log` is a shell builtin).

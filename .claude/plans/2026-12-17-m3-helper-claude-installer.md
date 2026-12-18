@@ -175,4 +175,27 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
   when the file still has the bytes Tether last wrote; otherwise it removes our hooks surgically. 113 tests pass.
 - **Step 8 done.** `HostInfo.agentProcess`; the adapter sets `interactive: false` for `-p`/`--print`, and
   `SessionStore` ignores those events. Documented in `docs/protocol.md` §4. 115 tests pass.
-- **Next:** step 9, app UI + wiring.
+- **Step 9 done.** `ClaudeEnvironment` (login-shell probe for `claude` and `CLAUDE_CONFIG_DIR`, then
+  `claude --version`, each with a timeout) and `CommandRunner`; app: `ClaudeHooks` model, `InstallNoticeController`
+  (AppKit window with Undo/OK), a "Claude Code hooks" menu section with Install/Uninstall. README and CLAUDE.md
+  updated; `scripts/dev-hook.sh` deleted (its `TETHER_RECORD_DIR` recording goes with it; M4 adds
+  `tether-hook --record`). 119 tests pass; the app builds.
+- **Next:** step 10, the owner runs the manual checklist below.
+
+## Manual verification (step 10)
+
+Before starting: `~/.claude/settings.json` has no hooks and there's no `install-state.json` (checked 2026-12-17). A
+copy of the file is saved for byte comparison.
+
+| # | Do | Expect | Result |
+|---|---|---|---|
+| 1 | Quit the running Tether (menu → Quit Tether), then run the new build (⌘R in Xcode) | A "Tether connected to Claude Code" window lists `~/.claude/settings.json` and 11 events. Menu: "Claude Code hooks: installed". Click **OK** | |
+| 2 | Tell Claude "check row 2" | Claude confirms the file has only Tether's hooks added and a backup exists | |
+| 3 | `mkdir -p /tmp/tether-a && cd /tmp/tether-a && claude`, ask for something short | A `tether-a` row goes Working…, then Finished | |
+| 4 | In another terminal: `cd /tmp && claude -p "say hi"` | No new row appears | |
+| 5 | Menu → **Uninstall Claude Code Hooks** | Menu: "not installed". Claude confirms settings.json is byte-identical to the saved copy | |
+| 6 | Quit Tether and run it again | No notice; menu still "not installed"; file unchanged | |
+| 7 | Tell Claude "reset for the Undo test", then run Tether again | The notice appears again. Click **Undo**: the window closes, the menu says "not installed", and Claude confirms the file is byte-identical | |
+| 8 | Menu → **Install Claude Code Hooks**, then quit Tether. In the `tether-a` session, send a prompt | Claude answers normally, with no hook errors or delay | |
+| 9 | Run Tether again | Hooks stay installed (no notice); the `tether-a` row appears on its next event | |
+

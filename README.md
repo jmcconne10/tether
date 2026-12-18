@@ -21,53 +21,37 @@ swift test --package-path TetherCore     # logic tests
 
 Tether has no Dock icon. Look for a circle in the menu bar.
 
-## Connect Claude Code (manual, for now)
+## Connect Claude Code
 
-Tether listens on a Unix socket at `~/Library/Application Support/Tether/tether.sock`. Until the bundled
-`tether-hook` helper exists (M3), a development script, [`scripts/dev-hook.sh`](scripts/dev-hook.sh), stands
-in for it. It wraps each hook's JSON in Tether's envelope ([docs/protocol.md](docs/protocol.md)), adds the
-Claude process's PID so Tether can tell when a session's terminal closes, and sends it with macOS's `nc`.
+Tether connects itself. On first launch, if Claude Code is set up on this Mac (`~/.claude`, or
+`$CLAUDE_CONFIG_DIR`), Tether adds its hooks to `settings.json` and shows a notice listing exactly which events it
+hooked, with **Undo**. Your other settings and hooks aren't touched, and the original file is backed up in
+`~/Library/Application Support/Tether/backups/` first. If the file isn't valid JSON, Tether leaves it alone and
+says so in the menu.
 
-Add these hooks to `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`), changing the path if
-your clone isn't at `~/Code/tether`. If the file already has a `hooks` key, merge the entries into it instead
-of replacing it. Each event uses the same entry:
-
-```json
-{ "hooks": [{ "type": "command", "timeout": 5,
-    "command": "f=\"$HOME/Code/tether/scripts/dev-hook.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\" claude-code" }] }
-```
-
-Events: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
-`PermissionRequest`, `Notification`, `SubagentStart`, `SubagentStop`, `Stop`, `StopFailure`, `Interrupt`,
-`SessionEnd`. Each key maps to a one-element array holding the entry above.
-
-Check that the file is still valid JSON. A broken `settings.json` affects all of Claude Code. (`plutil -lint`
-doesn't work here: it checks property lists, not JSON.)
-
-```sh
-osascript -l JavaScript -e 'function run(a){ JSON.parse($.NSString.stringWithContentsOfFileEncodingError(a[0], $.NSUTF8StringEncoding, null).js); return "valid JSON" }' ~/.claude/settings.json
-```
-
-Claude Code picks up settings changes while it's running.
+Each hook runs the small `tether-hook` helper inside `Tether.app`. The helper wraps the hook's JSON in Tether's
+envelope ([docs/protocol.md](docs/protocol.md)), adds the Claude process's ID so Tether can tell when a
+session's terminal closes, and sends it to Tether's socket at
+`~/Library/Application Support/Tether/tether.sock`.
 
 - **Each session** gets a row in the menu: project folder, state (working, needs permission, needs input,
   finished) and how long it's been in that state. Click a finished row to mark it as seen.
 - **Sessions disappear** when you `/exit`, when the `claude` process ends (checked every 15 s), or after an
-  hour without events if Tether doesn't know the process.
+  hour without events if Tether doesn't know the process. Headless `claude -p` runs never show up.
 
-**When Tether isn't running**, the hooks do nothing: the script exits at once with no output. If the script
-itself is missing, the `[ -x … ] || exit 0` guard does the same.
+**When Tether isn't running**, the hooks do nothing: the helper exits at once with no output. If Tether.app is
+deleted, the hook command's `[ -x … ] || exit 0` guard does the same.
+
+**To remove:** choose **Uninstall Claude Code Hooks** in the menu (or **Undo** in the notice). If nothing else
+changed the file since, it's restored byte for byte; otherwise only Tether's entries are removed. Tether won't
+add them again by itself; **Install Claude Code Hooks** in the menu puts them back. If you move Tether.app,
+the next launch updates the hooks to the new location.
 
 **To test without Claude:**
 
 ```sh
 echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
 ```
-
-**To record payloads** for test fixtures, start Claude with `TETHER_RECORD_DIR=<folder> claude`. Recordings
-contain your prompts: scrub them before committing.
-
-**To remove:** delete the entries from `settings.json`.
 
 ## Privacy
 

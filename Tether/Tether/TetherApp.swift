@@ -9,7 +9,7 @@ struct TetherApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(store: appDelegate.store)
+            MenuContent(store: appDelegate.store, claudeHooks: appDelegate.claudeHooks)
         } label: {
             StatusIcon(state: appDelegate.store.mostUrgentState)
         }
@@ -29,6 +29,7 @@ private struct StatusIcon: View {
 /// The menu: one row per session, most urgent first. Clicking a row marks it as seen.
 private struct MenuContent: View {
     let store: SessionStore
+    let claudeHooks: ClaudeHooks
 
     var body: some View {
         let sessions = store.sortedSessions
@@ -48,6 +49,8 @@ private struct MenuContent: View {
             Text(problem)
         }
         Divider()
+        ClaudeHooksSection(hooks: claudeHooks)
+        Divider()
         Button("Mark All as Seen") { store.markAllSeen() }
             .disabled(!sessions.contains { $0.state.isFinished })
         Button("Quit Tether") { NSApplication.shared.terminate(nil) }
@@ -61,6 +64,29 @@ private struct MenuContent: View {
         case ..<60: return "now"
         case ..<3600: return "\(seconds / 60)m"
         default: return "\(seconds / 3600)h"
+        }
+    }
+}
+
+/// Whether Tether's Claude Code hooks are installed, with Install or Uninstall.
+private struct ClaudeHooksSection: View {
+    let hooks: ClaudeHooks
+
+    var body: some View {
+        switch hooks.status {
+        case .checking:
+            Text("Claude Code hooks: checking…")
+        case .installed:
+            Text("Claude Code hooks: installed")
+            Button("Uninstall Claude Code Hooks") { Task { _ = await hooks.uninstall() } }
+        case .notInstalled:
+            Text("Claude Code hooks: not installed")
+            Button("Install Claude Code Hooks") { Task { await hooks.install() } }
+        case .notDetected:
+            Text("Claude Code not found")
+        case .problem(let message):
+            Text("Claude Code hooks: \(message)")
+            Button("Try Installing Again") { Task { await hooks.install() } }
         }
     }
 }

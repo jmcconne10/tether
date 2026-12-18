@@ -6,6 +6,8 @@ import TetherCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = SessionStore(liveness: KillProcessLiveness())
+    let claudeHooks = ClaudeHooks()
+    private let notice = InstallNoticeController()
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
 
@@ -28,6 +30,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.listener = listener
         } catch {
             store.reportListenerFailure(error)
+        }
+
+        // The helper ships inside the app. Hooks point at wherever this copy of the app is, and a later launch
+        // from a new location repairs them (ClaudeInstaller.launch).
+        let helper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/tether-hook").path
+        if FileManager.default.isExecutableFile(atPath: helper) {
+            claudeHooks.onAutoInstall = { [notice, claudeHooks] change in notice.show(change, hooks: claudeHooks) }
+            claudeHooks.start(helperPath: helper)
+        } else {
+            claudeHooks.reportMissingHelper()
         }
 
         sweepTask = Task { @MainActor in
