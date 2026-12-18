@@ -1,0 +1,151 @@
+# M3: `tether-hook` helper + Claude installer (plan)
+
+- **Date:** 2026-12-17
+- **Branch:** `m3-helper-claude-installer` (off `main`, after merging M2)
+- **Source:** `docs/research.md` §8 (M3 row), §9 (decision 2); CLAUDE.md decisions 1, 2, 6; `docs/protocol.md` §1;
+  M2 Handoff
+- **Status:** Approved 2026-12-17
+
+## Goal
+
+Replace the dev-only `scripts/dev-hook.sh` with a real, signed Swift helper, `tether-hook`, embedded in
+`Tether.app`. Add a Claude Code installer that puts Tether's hooks into `~/.claude/settings.json` on first
+launch, shows a notice listing exactly what changed with **Undo**, and never reinstalls after Undo or uninstall.
+
+**Done when** (from §8): fresh install → hooks installed → the notice shows the change → it works. Undo restores
+settings.json exactly, and a relaunch doesn't reinstall. Malformed-file and symlink tests pass.
+
+**Out of scope:** blocking replies and `PermissionRequest` decisions (M9), Antigravity hooks and
+`--record` (M4/M5), a full Settings window (only a menu section now), notch (M6), Sparkle and release signing (M10).
+
+## Key decisions in this plan
+
+1. **Helper = an Xcode Command Line Tool target `tether-hook`** (bundle ID `io.github.jmcconne10.tether.hook`),
+   embedded with a Copy Files phase at `Tether.app/Contents/Helpers/tether-hook` (Apple's recommended place for
+   helper tools; signed along with the app). Its `main.swift` is a few lines. All its logic is in TetherCore
+   (`HookHelper`), so it's unit tested, and it encodes the same `Envelope` type the app decodes, so the two can't
+   drift. I edit `project.pbxproj` myself and prove it with `xcodebuild`; if that turns out fragile, I'll give you
+   click-by-click Xcode steps instead.
+2. **What the helper does** (a dumb pipe, CLAUDE.md decision 1), in this order, and always exits 0 with no output:
+   1. Read stdin (capped at 4 MiB; over the cap → exit 0). Empty or not a JSON object → exit 0.
+   2. If the socket doesn't exist → exit 0 before any other work.
+   3. Build the v1 envelope: `agent` from `argv[1]`, `received_at`, `host.hook_pid`, `host.process_chain`
+      (up to 12 ancestors via `sysctl`/`proc_pidpath`, nearest first), and `host.tty` of the agent if it has one
+      (cheap now, needed by M8).
+   4. Connect and send with a **1 s** send timeout, then close. No reply is read in M3 (blocking waits are M9).
+3. **Headless `claude -p` detection** (M2 open issue). The app needs the agent's arguments, but `claude -p "…"`
+   puts the prompt in argv, so the helper must not send argv. It sends **only arguments that start with `-`**
+   (`process_chain[].flags`, e.g. `["-p", "--permission-mode"]`) for each non-shell ancestor. The app keeps the
+   logic: `ClaudeCodeAdapter` sets `session.interactive = false` when the agent's flags include `-p` or `--print`,
+   and `SessionStore` ignores non-interactive sessions (no row, no alert). Adds one optional field to the envelope
+   schema in `docs/protocol.md` §1.
+4. **Hook command**, same shape as CLAUDE.md decision 2, with an absolute path (quoted and escaped for `sh`):
+   `f="/Applications/Tether.app/Contents/Helpers/tether-hook"; [ -x "$f" ] || exit 0; exec "$f" claude-code`,
+   `"timeout": 5`. One matcher-less group per event, added as Tether's own group, never merged into a user's group.
+5. **Events installed:** `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
+   `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`. The subagent events are
+   dropped (the adapter ignores them since M2).
+6. **Version gating.** Each event gets a minimum Claude Code version, taken from the Claude Code changelog
+   (step 1 researches them and records them in `docs/research.md` §4.1). Finding `claude` from a GUI app: its
+   `PATH` is minimal, so look in known install locations first (`~/.local/bin`, `~/.claude/local`,
+   `/opt/homebrew/bin`, `/usr/local/bin`), then fall back to `$SHELL -lc 'command -v claude'` with a 3 s timeout,
+   off the main thread. **Version unknown → install only the long-standing baseline events** (the ones every
+   supported version has). Version gating also decides when to **add** events after a Claude upgrade (on launch, if
+   installed and the version now allows more).
+7. **Exact restore needs an order-preserving JSON model.** Foundation's `JSONSerialization` loses key order and
+   reformats, so "Undo restores settings.json exactly" would fail. I'll write a small JSON document type in
+   TetherCore that keeps key order and number spelling, plus a printer that matches `JSON.stringify(v, null, 2)`,
+   which is how Claude Code writes the file. A file Claude Code wrote round-trips byte for byte, and removing our
+   entries gives back the original bytes. On top of that, **Undo restores the backup bytes directly when the file
+   is unchanged since our install** (hash recorded at install), and only falls back to surgical removal when
+   something else edited it since.
+8. **Identifying our entries:** a `command` hook whose command runs a file named `tether-hook` inside a
+   `*.app/Contents/Helpers/` folder. Removal deletes only those hook objects; a group left empty is dropped, an
+   event array left empty is dropped, and `hooks` left empty is dropped. Re-running install is idempotent.
+   **Path repair:** if the app moved (e.g. DerivedData → `/Applications`), launch rewrites our entries to the new
+   path. That counts as repairing an existing install, not reinstalling: it runs only while the record says
+   `installed`, so it never brings hooks back after Undo. (Two copies of Tether, e.g. a dev build and a release, would
+   keep rewriting the path to whichever launched last.)
+9. **File safety** (CLAUDE.md decision 6): resolve symlinks and write to the real target; back up the original to
+   `~/Library/Application Support/Tether/backups/claude-settings.json.<timestamp>` before the first change; write
+   a temp file in the same folder and `rename` it (atomic), keeping the original's permissions; refuse and leave the
+   file untouched if it doesn't parse or the top level isn't an object, or if `hooks` / an event isn't the expected
+   type; re-check the modification time just before the rename to avoid clobbering a concurrent write by Claude Code.
+   A missing settings.json is created (and Undo deletes it again, since "exactly" means absent).
+10. **Install state** lives in `~/Library/Application Support/Tether/install-state.json`, per agent:
+    `installed` (with helper path, backup path, post-install hash, events) or `declined` (after Undo or uninstall;
+    **auto-install never runs again** for that agent). Auto-install runs on launch only when there's no record for
+    the agent and the agent is detected (`~/.claude` exists, or `$CLAUDE_CONFIG_DIR`).
+11. **`CLAUDE_CONFIG_DIR`:** a GUI app doesn't inherit shell variables, so the same login-shell probe from decision 6
+    also reads `$CLAUDE_CONFIG_DIR`. Default `~/.claude`.
+12. **UI:** after an auto-install, a small window opens listing the file and the events added (and any refused
+    file, with the reason), with **Undo** and **OK**. The menu gets a "Claude Code hooks" section: state
+    (Installed / Not installed / Couldn't install: reason) and Install or Uninstall. Uninstall records `declined`.
+13. **The `dev-hook.sh` entries** (M2 open issue): the handoff said the installer should remove them. I'd rather not
+    ship code that knows about a dev-only script that never reached users. Instead, step 0 removes them from your
+    settings.json by hand (backed up, diff shown), which also gives the "fresh install" the done-when test needs.
+    The script is deleted in the last code step.
+
+## Files
+
+```
+TetherCore/Sources/TetherCore/
+  JSON/OrderedJSON.swift                order-preserving parse + JSON.stringify-style print
+  Protocol/Envelope.swift               (changed) Encodable; host.tty; process_chain[].flags
+  Hook/HookHelper.swift                 stdin → envelope → socket, all injected
+  Hook/ProcessInspector.swift           protocol + sysctl/proc_pidpath implementation
+  Hook/SocketSender.swift               connect + send with timeout
+  Install/ClaudeHookConfig.swift        pure: add/remove/repair our entries in an OrderedJSON doc
+  Install/ClaudeVersion.swift           parse `claude --version`, per-event minimums
+  Install/ConfigFileStore.swift         protocol + real impl: read, symlink resolve, backup, atomic write
+  Install/InstallState.swift            install-state.json model
+  Install/ClaudeInstaller.swift         orchestrates: detect, auto-install, undo, uninstall, repair
+  Adapters/ClaudeCodeAdapter.swift      (changed) interactive from flags
+  Sessions/SessionStore.swift           (changed) ignore non-interactive sessions
+TetherCore/Tests/TetherCoreTests/
+  OrderedJSONTests, HookHelperTests, ClaudeHookConfigTests, ClaudeVersionTests,
+  ConfigFileStoreTests (temp dirs: symlinks, permissions, malformed), ClaudeInstallerTests, + updated tests
+  Fixtures/claude-settings/*.json       existing-hooks, shared-matcher, malformed, empty, no-hooks-key, …
+Tether/
+  tether-hook/main.swift                new target
+  Tether.xcodeproj/project.pbxproj      new target, Copy Files phase, dependency
+  Tether/InstallNoticeView.swift        the notice window
+  Tether/TetherApp.swift, AppDelegate.swift   hooks menu section, launch-time install/repair
+docs/protocol.md                        §1: flags, tty, the helper replaces dev-hook.sh
+docs/research.md                        §4.1: per-event minimum versions
+README.md, CLAUDE.md                    install is automatic now; remove dev-hook instructions
+scripts/dev-hook.sh                     deleted
+```
+
+## Steps
+
+Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small commit.
+
+0. **Clean slate (with your OK).** Back up `~/.claude/settings.json`, remove the 13 `dev-hook.sh` entries, show you
+   the diff. Until step 9, Tether gets no Claude events on this machine (it fails open, nothing breaks).
+1. **Research:** minimum Claude Code version for each event in decision 5, from the changelog. Record in §4.1.
+2. **`OrderedJSON`:** parse/print, byte-exact round trip of Claude-style files, escapes, numbers, empty containers.
+3. **`Envelope` encoding + `HookHelper`:** envelope building, caps, no-socket exit, flags-only args (never values).
+4. **`ProcessInspector` + `SocketSender`:** real implementations, tested against the test process itself and a
+   temp-dir socket with the existing listener.
+5. **Helper target:** `tether-hook` in the Xcode project, embedded in `Contents/Helpers`. Prove it by hand:
+   pipe a fixture into the built helper and watch the session appear; then quit Tether and confirm it exits 0 at once.
+6. **`ClaudeHookConfig` + `ClaudeVersion`:** add/remove/repair, idempotency, shared matcher groups, version gates,
+   command quoting.
+7. **`ConfigFileStore` + `InstallState` + `ClaudeInstaller`:** backup, symlink, permissions, malformed refusal,
+   missing file, concurrent-change check, undo by backup vs surgical, declined never reinstalls, path repair.
+8. **Headless:** adapter `interactive` from flags; store ignores non-interactive sessions.
+9. **App UI + wiring:** launch-time detect/install/repair off the main thread, notice window, menu section. Update
+   docs, delete `dev-hook.sh`. Build.
+10. **Manual verification of "done when"** (table below, filled in when we get there).
+
+## Open questions for you
+
+1. ~~Is it OK that step 0 removes the `dev-hook.sh` entries by hand (decision 13)?~~ **Decided 2026-12-17: yes.**
+
+## Progress
+
+- **Step 0 done (2026-12-17).** Backed up `~/.claude/settings.json` to
+  `~/Library/Application Support/Tether/backups/claude-settings.json.2026-12-17-before-m3`, then removed its
+  `hooks` key (all 13 entries were `dev-hook.sh`; no other hooks). Claude events don't reach Tether until step 9.
+- **Next:** step 1, per-event minimum Claude Code versions.
