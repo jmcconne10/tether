@@ -182,4 +182,21 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   - Subagent: this time the parent's final Stop **was** fullyIdle true (after the child's Stop), unlike the App run.
   - **Resuming the same conversation fires no SessionStart** (PreInvocation invocationNum 0 only). A new conversation
     does. Copy in the scratchpad `m4/ide-run`.
-- **Next:** CLI run, with #7 changed to cancel a long model reply.
+- **Step 3, CLI run done** (2026-12-18, 69 recordings; owner: nothing asked for approval; #7 first run not cancelled,
+  rerun after #9 with Esc). Chain `agy > zsh -il`, tty present, transcriptPath under `~/.gemini/antigravity-cli/`.
+  - **BypassSandbox commands ran without a prompt** in the CLI, and still took **5.0 s and 3.8 s** Pre→Post. So
+    BypassSandbox isn't proof of a prompt, and a threshold under ~6 s would false-alarm on these.
+  - #5 (`sleep 15`) wasn't recorded (skipped); the App and IDE runs cover it.
+  - Uncancelled story: one 73 s model call, no tool events (irrelevant to the tool heuristic).
+  - `agy -c` resumes the same conversationId with **no SessionStart**; its flags show `-c`.
+  - **Esc cancel fires no hook at all**: the rerun of #7 ends at a PreInvocation, with no PostInvocation or Stop.
+    USER_CANCELED was never seen in any product. After a cancel the session stays *working* until the next event
+    or the idle timeout (M5 must handle this).
+  - Copy in the scratchpad `m4/cli-run`.
+- **Step 4 (analysis) done.** Pre→Post gaps for tools that didn't prompt: read_file 20-35 ms, invoke_subagent and
+  send_message 20-35 ms, sandboxed run_command that failed 1.9-2.0 s, auto-allowed BypassSandbox run_command 3.8-5.0 s.
+  Slow commands go async at `WaitMsBeforeAsync` (5000 or 10000 in the args) + ~0.1 s, sending PostInvocation and Stop
+  fullyIdle false. Approval waits: 22.5-22.6 s of silence (owner counted to 20); denies: silence until PostInvocation
+  (6.3 s, 18 s). Rule that separates them: **a PreToolUse followed by no event at all in that conversation**; an
+  auto-run command either finishes or goes async within WaitMsBeforeAsync.
+- **Next:** owner decides the threshold (decision needed), then fixtures (step 5).
