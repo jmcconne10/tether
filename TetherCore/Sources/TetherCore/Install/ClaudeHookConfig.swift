@@ -68,6 +68,18 @@ public enum ClaudeHookConfig {
         try installing(events: [], helperPath: "", into: document)
     }
 
+    /// The events that have a Tether hook, in document order. Used to describe a change to the user.
+    public static func tetherEvents(in document: OrderedJSON) -> [String] {
+        guard case .object(let events) = document["hooks"] else { return [] }
+        return events.filter { member in
+            guard case .array(let groups) = member.value else { return false }
+            return groups.contains { group in
+                guard case .array(let hooks) = group["hooks"] else { return false }
+                return hooks.contains(where: isTetherHook)
+            }
+        }.map(\.key)
+    }
+
     /// Walks one event's groups. The first Tether hook becomes `replacement` (or is removed when nil); every
     /// later Tether hook is removed. A group emptied by a removal is dropped. Items of unexpected shape aren't
     /// ours and are left as they are.

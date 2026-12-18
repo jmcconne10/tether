@@ -167,4 +167,10 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
   first Tether hook per event, drop duplicates and unwanted events; remove = install of no events). Known edge,
   tested: a user's own *empty* list for an event we hook is dropped on surgical uninstall (Undo of an unchanged file
   restores the backup bytes instead). 94 tests pass.
-- **Next:** step 7, `ConfigFileStore` + `InstallState` + `ClaudeInstaller`.
+- **Step 7 done.** `ConfigFileStore` (symlink-aware, permission-keeping atomic writes; refuses to write or delete a
+  file whose bytes changed since it was read; `create` uses `link()` so it never replaces a file that appeared),
+  `InstallStateStore` (`install-state.json`), `ClaudeInstaller` (`launch`, `install`, `uninstall`). Added beyond the
+  plan: **hooks removed by hand, or a deleted settings.json, count as declined** on the next launch, so launch never
+  re-adds what the user took out (CLAUDE.md: never reinstall without the user asking). Undo restores the backup only
+  when the file still has the bytes Tether last wrote; otherwise it removes our hooks surgically. 113 tests pass.
+- **Next:** step 8, headless detection.
