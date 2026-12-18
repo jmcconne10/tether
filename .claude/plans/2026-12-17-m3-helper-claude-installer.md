@@ -151,4 +151,8 @@ Each code step is a red→green TDD cycle (the `tdd` skill) followed by a small 
 - **Step 1 done.** Per-event minimum versions are in `docs/research.md` §4.1. Finding: since 2.1.101 an unknown
   event name no longer disables the whole settings file. Unknown version → install the events that predate 2.1
   (all except `StopFailure`, `PostToolUseFailure`, `Interrupt`).
-- **Next:** step 2, `OrderedJSON`.
+- **Step 2 done.** `OrderedJSON` + `OrderedJSONDocument` (keeps indent unit and trailing whitespace; CRLF files
+  aren't byte-exact, Undo covers them by restoring the backup). 65 tests pass.
+- **Step 3 done.** `HookHelper` (envelope with raw payload bytes spliced in, ancestor chain, option-name flags,
+  tty), `ProcessInspector`/`EnvelopeSender` protocols; schema updated in `docs/protocol.md` §1. 73 tests pass.
+- **Next:** step 4, real `ProcessInspector` + `SocketSender`.

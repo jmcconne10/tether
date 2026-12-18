@@ -5,15 +5,20 @@ public struct ProcessChainEntry: Sendable, Equatable, Codable {
     public var pid: Int32
     public var name: String
     public var bundleID: String?
+    /// The process's command-line options only: arguments that look like `-p` or `--model`, never their
+    /// values, because values can hold the user's prompt (`claude -p "…"`). The app uses them to spot
+    /// headless runs.
+    public var flags: [String]?
 
-    public init(pid: Int32, name: String, bundleID: String? = nil) {
+    public init(pid: Int32, name: String, bundleID: String? = nil, flags: [String]? = nil) {
         self.pid = pid
         self.name = name
         self.bundleID = bundleID
+        self.flags = flags
     }
 
     private enum CodingKeys: String, CodingKey {
-        case pid, name
+        case pid, name, flags
         case bundleID = "bundle_id"
     }
 }
@@ -23,10 +28,13 @@ public struct ProcessChainEntry: Sendable, Equatable, Codable {
 public struct HostInfo: Sendable, Equatable, Codable {
     public var hookPID: Int32?
     public var processChain: [ProcessChainEntry]?
+    /// The controlling terminal of the hook's process chain, e.g. "/dev/ttys004". For jump-back (M8).
+    public var tty: String?
 
-    public init(hookPID: Int32? = nil, processChain: [ProcessChainEntry]? = nil) {
+    public init(hookPID: Int32? = nil, processChain: [ProcessChainEntry]? = nil, tty: String? = nil) {
         self.hookPID = hookPID
         self.processChain = processChain
+        self.tty = tty
     }
 
     /// The agent's own PID: the first ancestor that isn't a shell, because agents run hooks through
@@ -39,6 +47,7 @@ public struct HostInfo: Sendable, Equatable, Codable {
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
 
     private enum CodingKeys: String, CodingKey {
+        case tty
         case hookPID = "hook_pid"
         case processChain = "process_chain"
     }

@@ -6,7 +6,7 @@ This is the source of truth for how hook events reach Tether and how they're nor
 Data flow:
 
 ```
-agent hook ─stdin JSON─▶ tether-hook (M3; scripts/dev-hook.sh until then)
+agent hook ─stdin JSON─▶ tether-hook (Tether.app/Contents/Helpers)
            ─envelope─▶ Unix socket ─▶ HookPipeline ─▶ <Agent>Adapter ─TetherEvent─▶ SessionStore ─▶ UI
 ```
 
@@ -46,11 +46,15 @@ protocol, after M10. The app currently drops `tether`-format envelopes.)*
             "properties": {
               "pid": { "type": "integer" },
               "name": { "type": "string" },
-              "bundle_id": { "type": "string" }
+              "bundle_id": { "type": "string" },
+              "flags": {
+                "type": "array", "items": { "type": "string" }, "maxItems": 32,
+                "description": "Option names from the process's argv (e.g. -p, --model), never their values, which can hold the prompt."
+              }
             }
           }
         },
-        "tty": { "type": "string" },
+        "tty": { "type": "string", "description": "Controlling terminal of the nearest ancestor that has one, e.g. /dev/ttys004." },
         "env": {
           "type": "object",
           "description": "Allow-listed variables only, never the full environment.",
