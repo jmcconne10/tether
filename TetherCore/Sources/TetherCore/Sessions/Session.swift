@@ -42,6 +42,8 @@ public struct Session: Sendable, Equatable {
     public private(set) var key: SessionKey
     public var state: SessionState
     public private(set) var cwd: String?
+    /// The root conversation for a subagent (Antigravity rootConversationId). Its row rolls up into the root's.
+    public private(set) var parentID: String?
     /// The agent's PID, for the liveness check. nil when unknown (e.g. bare payloads).
     public private(set) var agentPID: Int32?
     public private(set) var lastEventAt: Date
@@ -49,6 +51,10 @@ public struct Session: Sendable, Equatable {
     public private(set) var stateChangedAt: Date
     /// True while `state` came from an inferred event (a guess, e.g. Antigravity's approval wait). The UI must say so.
     public private(set) var attentionIsInferred = false
+    /// The last event was a Stop that left background work running (Antigravity fullyIdle false).
+    public private(set) var waitingOnBackground = false
+    /// The last event ended the turn (finished, failed or interrupted). Survives being marked as seen.
+    public private(set) var turnEnded = false
 
     /// The folder's last path component, e.g. "demo" for /Users/dev/projects/demo.
     public var projectName: String {
@@ -69,6 +75,7 @@ public struct Session: Sendable, Equatable {
     public func applying(_ event: TetherEvent) -> Session {
         var next = self
         next.cwd = event.session.cwd ?? cwd
+        next.parentID = event.session.parentID ?? parentID
         next.agentPID = event.host?.agentPID ?? agentPID
         next.lastEventAt = event.time
         switch event.kind {
@@ -100,6 +107,12 @@ public struct Session: Sendable, Equatable {
         } else if event.kind == .attentionPermission {
             next.attentionIsInferred = event.attention?.confidence == .inferred
         }
+        next.waitingOnBackground = event.kind == .turnFinished && event.outcome?.backgroundWork == true
+        next.turnEnded = switch event.kind {
+        case .turnFinished: !next.waitingOnBackground
+        case .turnFailed, .turnInterrupted: true
+        default: false
+        }
         if next.state != state { next.stateChangedAt = event.time }
         return next
     }
@@ -113,6 +126,41 @@ public struct Session: Sendable, Equatable {
         next.attentionIsInferred = false
         next.stateChangedAt = date
         return next
+    }
+
+    /// A parent that stopped with background work, now that its subagents are done, has really finished (the
+    /// Antigravity App's last parent Stop can stay fullyIdle false; plan decision 6).
+    func finishingBackgroundWork(at date: Date) -> Session {
+        guard state == .working, waitingOnBackground else { return self }
+        var next = self
+        next.state = .finished(error: nil)
+        next.waitingOnBackground = false
+        next.turnEnded = true
+        next.stateChangedAt = date
+        return next
+    }
+
+    /// A working session that has gone quiet too long (e.g. a cancelled Antigravity turn) goes back to idle.
+    func goingIdle(at date: Date) -> Session {
+        guard state == .working else { return self }
+        var next = self
+        next.state = .idle
+        next.waitingOnBackground = false
+        next.stateChangedAt = date
+        return next
+    }
+
+    /// This session as its row shows it, with a subagent's alert taking over when it needs the user more
+    /// (needsPermission or needsInput only: a subagent finishing or working never changes the row).
+    func rolledUp(with children: [Session]) -> Session {
+        let waiting = children.filter { $0.state == .needsPermission || $0.state == .needsInput }
+        guard let child = waiting.max(by: { $0.state.urgency < $1.state.urgency }),
+              child.state.urgency > state.urgency else { return self }
+        var row = self
+        row.state = child.state
+        row.attentionIsInferred = child.attentionIsInferred
+        row.stateChangedAt = child.stateChangedAt
+        return row
     }
 
     /// The user has seen this session. Clears a finished alert; a session that's working or waiting on

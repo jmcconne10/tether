@@ -189,6 +189,17 @@ marked as seen would come back as *needs input* a minute later.
 - PID known and alive → kept, however long it's been quiet.
 - No PID → removed after 1 hour without events.
 
+Per agent (`CleanupPolicy`): **Antigravity** has no session-end hook and the App's agent process (`language_server`)
+outlives every conversation, so a live PID doesn't keep its sessions: they're removed after 1 hour without events either
+way (a dead PID still removes them at once). Cancelling an Antigravity turn sends no hook, so a session still *working*
+after **10 minutes** without events goes back to `idle`. Claude Code keeps the rules above.
+
+**Subagent roll-up.** A session whose `parent_id` names a known session isn't listed on its own: it's folded into the
+root's row. The row shows a subagent's `needsPermission` or `needsInput` when that needs the user more than the root's
+own state; a subagent finishing never alerts by itself. A root that stopped with `background_work` is `finished` once
+every subagent has ended its turn (the Antigravity App's last parent `Stop` can stay `fullyIdle: false`). Marking a
+root as seen marks its subagents too.
+
 ## 4. Adapter mappings
 
 **Claude Code → TetherEvent**

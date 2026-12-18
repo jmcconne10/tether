@@ -110,7 +110,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   shows *finished*.
 - **Re-check:** the parent's final Stop in the App; whether children still get separate conversation ids.
 - **If the parent reliably ends with `fullyIdle: true`:** drop the exception.
-- **Status:** planned (M5 step 4).
+- **Status:** built (`SessionStore.rows`, `finishRootIfSubagentsDone`, `markSeen`); checked against the M4 App and CLI orderings.
 
 ## Approval waits
 
@@ -144,14 +144,14 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Reason:** "PID alive → keep" (the Claude rule) would keep App sessions indefinitely, so the 1-hour idle timeout
   applies anyway. A dead PID still removes the session.
 - **Re-check:** a session-end hook appears, or the App runs one process per conversation.
-- **Status:** planned (M5 step 4).
+- **Status:** built (`CleanupPolicy.antigravity`, `SessionStore.sweep`).
 
 ### D2. *Working* with no event for 10 minutes → *idle* (Workaround)
 - **Assumes:** **cancelling sends no hook at all** (stop button, Esc), so a cancelled turn would stay *working*.
 - **Reason:** owner decided 10 minutes (2026-12-18). Cost: a command running silently for over 10 minutes shows
   *idle*; any later event (finish, question, approval) still updates it at once.
 - **Re-check:** does cancel now send a Stop (`USER_CANCELED`)? If so, this timeout can go.
-- **Status:** planned (M5 step 4).
+- **Status:** built (`CleanupPolicy.antigravity.staleWorkingAfter`).
 
 ## Products and modes
 

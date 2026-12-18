@@ -28,8 +28,11 @@ public final class SessionStore {
 
     private var pendingApprovals: [SessionKey: (deadline: Date, tool: TetherEvent.Tool)] = [:]
 
+    private let cleanupPolicies: [String: CleanupPolicy]
+
     public init(liveness: any ProcessLiveness, idleTimeout: TimeInterval = 3600,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                now: @escaping @Sendable () -> Date = { Date() }, cleanupPolicies: [String: CleanupPolicy] = [:]) {
+        self.cleanupPolicies = cleanupPolicies
         self.liveness = liveness
         self.idleTimeout = idleTimeout
         self.now = now
@@ -48,6 +51,7 @@ public final class SessionStore {
             return
         }
         sessions[key] = sessions[key]?.applying(event) ?? Session(first: event)
+        if let session = sessions[key] { finishRootIfSubagentsDone(rootKey(of: session), at: event.time) }
     }
 
     /// When the app should next call `fireDueApprovalWaits()`. nil when nothing is pending.
@@ -69,8 +73,12 @@ public final class SessionStore {
         }
     }
 
+    /// Marks a row as seen: the session and, for a root, its subagents (their rows are folded into it).
     public func markSeen(_ key: SessionKey) {
-        sessions[key] = sessions[key]?.markedSeen(at: now())
+        let date = now()
+        for (other, session) in sessions where other == key || rootKey(of: session) == key {
+            sessions[other] = session.markedSeen(at: date)
+        }
     }
 
     public func markAllSeen() {
@@ -78,29 +86,61 @@ public final class SessionStore {
         sessions = sessions.mapValues { $0.markedSeen(at: date) }
     }
 
-    /// What the menu bar icon shows: the state of the session that most needs the user. nil with no sessions.
+    /// What the menu bar icon shows: the state of the row that most needs the user. nil with no sessions.
     public var mostUrgentState: SessionState? {
-        sessions.values.max { $0.state.urgency < $1.state.urgency }?.state
+        rows.max { $0.state.urgency < $1.state.urgency }?.state
     }
 
-    /// Most urgent first, then most recently active first.
+    /// The menu's rows, most urgent first, then most recently active first.
     public var sortedSessions: [Session] {
-        sessions.values.sorted {
+        rows.sorted {
             ($0.state.urgency, $0.lastEventAt) > ($1.state.urgency, $1.lastEventAt)
         }
     }
 
-    /// Removes sessions whose agent process has died, and sessions with no known PID that have been quiet
-    /// longer than the idle timeout. A session whose process is alive is kept however quiet it is.
+    /// Removes sessions whose agent process has died, and sessions quiet longer than the idle timeout unless their
+    /// agent's policy keeps them while the process is alive (the default). Then a policy's stale timeout sends quiet
+    /// *working* sessions back to idle.
     /// The app calls this on a timer (docs/protocol.md §3, Cleanup).
     public func sweep() {
         let date = now()
-        sessions = sessions.filter { _, session in
+        sessions = sessions.filter { key, session in
+            let policy = cleanupPolicies[key.agent] ?? .standard
             if let pid = session.agentPID {
-                return liveness.isAlive(pid: pid)
+                guard liveness.isAlive(pid: pid) else { return false }
+                if policy.keepWhileProcessAlive { return true }
             }
             return date.timeIntervalSince(session.lastEventAt) <= idleTimeout
+        }.mapValues { session in
+            guard let stale = cleanupPolicies[session.key.agent]?.staleWorkingAfter, session.state == .working,
+                  date.timeIntervalSince(session.lastEventAt) > stale else { return session }
+            return session.goingIdle(at: date)
         }
+        pendingApprovals = pendingApprovals.filter { sessions[$0.key] != nil }
+    }
+
+    /// One row per session, except that a subagent whose root is known is folded into the root's row (plan
+    /// decision 6): the user started one thing, so they see one row.
+    var rows: [Session] {
+        let children = Dictionary(grouping: sessions.values.filter { isListedUnderRoot($0) }) { rootKey(of: $0) }
+        return sessions.values.filter { !isListedUnderRoot($0) }.map { $0.rolledUp(with: children[$0.key] ?? []) }
+    }
+
+    /// A root waiting only on background work whose subagents have all ended their turns is finished.
+    private func finishRootIfSubagentsDone(_ rootKey: SessionKey, at date: Date) {
+        guard let root = sessions[rootKey], root.waitingOnBackground else { return }
+        let children = sessions.values.filter { $0.key != rootKey && self.rootKey(of: $0) == rootKey }
+        guard !children.isEmpty, children.allSatisfy(\.turnEnded) else { return }
+        sessions[rootKey] = root.finishingBackgroundWork(at: date)
+    }
+
+    private func rootKey(of session: Session) -> SessionKey {
+        session.parentID.map { SessionKey(agent: session.key.agent, id: $0) } ?? session.key
+    }
+
+    private func isListedUnderRoot(_ session: Session) -> Bool {
+        let root = rootKey(of: session)
+        return root != session.key && sessions[root] != nil
     }
 
     public func reportListenerFailure(_ error: any Error) {

@@ -213,9 +213,15 @@ Docs:
   Deviation: no separate `ApprovalWaitTracker` type; a dictionary in the store does the job with less code. Deadlines
   are measured from the store clock when the event arrives (`received_at` is whole seconds). **Next:** step 4, roll-up and
   per-agent cleanup.
-- **Step 4 in progress. Finding** (2026-12-18), from the M4 scratchpad recordings (metadata-only timelines in this
+- **Step 4 done** (2026-12-18). **Finding** first (2026-12-18), from the M4 scratchpad recordings (metadata-only timelines in this
   session's scratchpad): a slow command going async sends PostInvocation + PreInvocation at `WaitMsBeforeAsync` + 0.1 s
   and `Stop` 1.7-3.5 s later (App, IDE). Fixed: every PreInvocation → `turn.started`; replay test of the App timeline
   added. ADR 0003, protocol §4, research §4.2 and the register (A4, B1, C2, C3) corrected. 161 tests pass. The same
   timelines confirm the roll-up rule (decision 6): in the App run the parent's last Stop (fullyIdle false) came 0.4 s
   *before* the child's final Stop.
+  Then roll-up (`Session.parentID`, `rolledUp`, `waitingOnBackground`, `turnEnded`, `finishingBackgroundWork`;
+  `SessionStore.rows` feeds `sortedSessions` and `mostUrgentState`; `markSeen` cascades) and per-agent cleanup
+  (`CleanupPolicy`, `.antigravity` = live PID doesn't keep, 10 min stale working → idle; sweep also drops pending guesses
+  of removed sessions). `SessionRollUpTests` (9) and `CleanupPolicyTests` (5); 174 pass. Protocol §3 updated.
+  A "done" subagent is one whose last event ended its turn (`turnEnded`), so a child that has only sent SessionStart
+  doesn't count. **Next:** step 5, extract `HookInstaller`.
