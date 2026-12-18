@@ -147,4 +147,25 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   each event's command passes its name. Also seen: the IDE's agent runs the bundled `agy` under "Antigravity IDE Helper
   (Plugin)", with `transcriptPath` under `~/.gemini/antigravity/` (not `antigravity-ide/`), so product detection must
   use the process chain. Recordings of the owner's unrelated IDE work and the first App attempt were deleted.
-- **Next:** step 3 again, the full checklist in a fresh App conversation, then IDE and CLI.
+- **Step 3, App run done** (2026-12-18, 85 recordings; owner: #3 asked approval, #4 denied, #5 #7 #8 no approval).
+  The App **auto-updated from 2.9.1 to 2.41.3** when it was restarted (lsVersion is now 2.41.3 too), and the new
+  version sends `hookEventName` and `rootConversationId`: the earlier missing fields were the old version, so the
+  docs' "v2.38.0+" is the App version. Findings:
+  - **PreToolUse fires before the approval prompt.** #3: the sandboxed `touch` failed in 2 s, the agent retried with
+    `args.BypassSandbox: true` (which "requests explicit user permission"), and Pre→Post was **22.6 s** with no other
+    event in between. ADR 0003's heuristic is viable.
+  - **Deny sends no PostToolUse.** #4: after the BypassSandbox PreToolUse, the next event is `PostInvocation` 18 s later,
+    then `Stop` (`NO_TOOL_CALL`, fullyIdle true). The adapter must clear a pending tool on PostInvocation/Stop.
+  - **Slow commands go async.** `run_command` args carry `WaitMsBeforeAsync` (5000 or 10000). #5 `sleep 15`: Pre at 0,
+    PostInvocation at +10.1 s and `Stop` with **fullyIdle false**, PostToolUse at +15.1 s, then a new invocation and Stop
+    fullyIdle true. So a pending tool with no other event for longer than WaitMsBeforeAsync is not a slow command.
+  - `ask_question`: PreToolUse, PostToolUse when answered (result `A1: Green`), gap 8.7 s.
+  - #7 cancel: **no USER_CANCELED seen**: the command went async at 10 s and ran its full 60 s. Retest cancel sooner.
+  - Subagent (#8): `invoke_subagent` Pre/Post in 30 ms, child conversation gets its own `SessionStart`, same
+    `rootConversationId`. Parent sends Stop fullyIdle **false** while the child runs; child's `send_message` wakes the
+    parent (a PreInvocation with invocationNum 0 that **isn't a user turn**); the parent's last Stop was fullyIdle
+    false and the child's final Stop fullyIdle true. "Finished" for a root must consider its children.
+  - #9 reopen produced a **new conversationId** with SessionStart (unclear if the owner resumed or started a new one).
+  - Auto-run gaps: read_file 20 ms, failed sandboxed run_command 1.9-2.0 s. Process chain: `language_server` under
+    `Antigravity`; transcriptPath under `~/.gemini/antigravity/`. Copy of the run in the scratchpad `m4/app-run`.
+- **Next:** IDE run (cancel #7 within 3 s), then CLI.
