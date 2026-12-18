@@ -3,9 +3,10 @@
 A macOS app that lives in the MacBook notch and tells you when an AI coding agent needs you: when it's
 waiting for input, asking for permission, or finished. It will support Claude Code and Google Antigravity.
 
-> **Status: early development.** Right now Tether is a menu bar icon that shows whether Claude Code is
-> idle, working or done. Hooks are set up by hand (below). An automatic installer, the notch UI and
-> Antigravity support come in later milestones. See [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
+> **Status: early development.** Right now Tether is a menu bar icon plus a menu listing each Claude Code
+> session (project folder, state, age). The icon shows the session that most needs you. Hooks are set up by
+> hand (below). An automatic installer, the notch UI and Antigravity support come in later milestones. See
+> [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
 
 Requires macOS 26 or later. MIT licensed.
 
@@ -22,22 +23,23 @@ Tether has no Dock icon. Look for a circle in the menu bar.
 
 ## Connect Claude Code (manual, for now)
 
-Tether listens on a Unix socket at `~/Library/Application Support/Tether/tether.sock`. Two Claude Code hooks
-send their event JSON to that socket using macOS's built-in `nc`.
+Tether listens on a Unix socket at `~/Library/Application Support/Tether/tether.sock`. Until the bundled
+`tether-hook` helper exists (M3), a development script, [`scripts/dev-hook.sh`](scripts/dev-hook.sh), stands
+in for it. It wraps each hook's JSON in Tether's envelope ([docs/protocol.md](docs/protocol.md)), adds the
+Claude process's PID so Tether can tell when a session's terminal closes, and sends it with macOS's `nc`.
 
-Add this `hooks` key to `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json` if you set that
-variable). If the file already has a `hooks` key, add the two entries to it instead of replacing it.
+Add these hooks to `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`), changing the path if
+your clone isn't at `~/Code/tether`. If the file already has a `hooks` key, merge the entries into it instead
+of replacing it. Each event uses the same entry:
 
 ```json
-"hooks": {
-  "UserPromptSubmit": [
-    { "hooks": [{ "type": "command", "command": "nc -U \"$HOME/Library/Application Support/Tether/tether.sock\" 2>/dev/null; exit 0" }] }
-  ],
-  "Stop": [
-    { "hooks": [{ "type": "command", "command": "nc -U \"$HOME/Library/Application Support/Tether/tether.sock\" 2>/dev/null; exit 0" }] }
-  ]
-}
+{ "hooks": [{ "type": "command", "timeout": 5,
+    "command": "f=\"$HOME/Code/tether/scripts/dev-hook.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\" claude-code" }] }
 ```
+
+Events: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
+`PermissionRequest`, `Notification`, `SubagentStart`, `SubagentStop`, `Stop`, `StopFailure`, `Interrupt`,
+`SessionEnd`. Each key maps to a one-element array holding the entry above.
 
 Check that the file is still valid JSON. A broken `settings.json` affects all of Claude Code. (`plutil -lint`
 doesn't work here: it checks property lists, not JSON.)
@@ -46,21 +48,26 @@ doesn't work here: it checks property lists, not JSON.)
 osascript -l JavaScript -e 'function run(a){ JSON.parse($.NSString.stringWithContentsOfFileEncodingError(a[0], $.NSUTF8StringEncoding, null).js); return "valid JSON" }' ~/.claude/settings.json
 ```
 
-Claude Code picks up settings changes while it's running. Opening a new `claude` session also works.
+Claude Code picks up settings changes while it's running.
 
-- **Submit a prompt:** the icon changes to a dotted circle (working).
-- **Claude finishes:** it changes to a checkmark (done). **Mark as Seen** in the menu clears it.
+- **Each session** gets a row in the menu: project folder, state (working, needs permission, needs input,
+  finished) and how long it's been in that state. Click a finished row to mark it as seen.
+- **Sessions disappear** when you `/exit`, when the `claude` process ends (checked every 15 s), or after an
+  hour without events if Tether doesn't know the process.
 
-**When Tether isn't running**, the hook does nothing: `nc` fails at once because the socket is gone,
-`2>/dev/null` hides the error, and `exit 0` tells Claude Code everything is fine.
+**When Tether isn't running**, the hooks do nothing: the script exits at once with no output. If the script
+itself is missing, the `[ -x … ] || exit 0` guard does the same.
 
 **To test without Claude:**
 
 ```sh
-echo '{"hook_event_name":"Stop"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
+echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
 ```
 
-**To remove:** delete the two entries from `settings.json`.
+**To record payloads** for test fixtures, start Claude with `TETHER_RECORD_DIR=<folder> claude`. Recordings
+contain your prompts: scrub them before committing.
+
+**To remove:** delete the entries from `settings.json`.
 
 ## Privacy
 
