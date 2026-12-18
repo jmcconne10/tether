@@ -13,8 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M2 (protocol, Claude adapter, many sessions) is in progress** on branch
-  `m2-protocol-claude-sessions`; see `.claude/plans/2026-12-16-m2-protocol-claude-sessions.md`.
+  without approval. Status: **M2 (protocol, Claude adapter, many sessions) is complete** on branch
+  `m2-protocol-claude-sessions`; see the Handoff in `.claude/plans/2026-12-16-m2-protocol-claude-sessions.md`.
+  The next step is milestone M3 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - End each milestone with `/milestone-wrap` before starting a new session, so conclusions land in files
@@ -86,6 +87,10 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
   (`idle_prompt`, `agent_needs_input`, …) → needs input. `Stop` → finished. `StopFailure` → failed.
   `Interrupt` → interrupted. `SessionEnd` → ended.
 - Older Claude Code versions reject unknown hook event names, so gate newer events on `claude --version`.
+- Quirks (recorded Dec 2026, details in `docs/protocol.md` §4): `AskUserQuestion` arrives as `PreToolUse` +
+  `PermissionRequest` + a tool-less `permission_prompt`, so treat it as needs input. Ignore
+  `SubagentStart`/`SubagentStop`: an internal `SubagentStop` follows every `Stop`. `idle_prompt` doesn't
+  re-alert a finished session.
 
 **Antigravity** (one global file `~/.gemini/config/hooks.json` shared by the App, the IDE and the `agy` CLI; workspace
 files live at `.agents/hooks.json`):

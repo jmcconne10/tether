@@ -170,3 +170,57 @@ Quit the M1 build first, then run the new one (⌘R in Xcode, or open it from De
 
 Verified by the owner on 2026-12-17 with the rebuilt app. Note: the icon shows the most urgent session, so an
 unseen Finished row (e.g. a VS Code Claude session) keeps the icon a checkmark while another session works.
+
+## Handoff (2026-12-17)
+
+**State:** Tether's menu bar app tracks every Claude Code session separately (project folder, state, age), with
+the icon showing the most urgent one. Hooks reach it through the dev-only `scripts/dev-hook.sh`, which wraps
+payloads in the v1 envelope with the Claude PID. Sessions are removed on `/exit`, when the Claude process dies
+(15 s sweep), or after 1 h idle without a known PID. 59 Swift Testing tests pass and the app builds.
+
+**"Done when" check:**
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Two Claude sessions in different folders show separately and correctly | Met | Owner's manual checks 1–4 and 7 (table above) |
+| Closing one removes it | Met | Owner's checks 5 (`/exit`) and 6 (window closed) |
+| Tests pass | Met | `swift test --package-path TetherCore`: 59 tests passed, 2026-12-17 |
+
+**Open issues:**
+- `~/.claude/settings.json` holds 13 hand-added hook entries that run `scripts/dev-hook.sh`. **The M3 installer
+  must remove them** (identify them by the `dev-hook.sh` path), and M3 deletes the script. Backups:
+  `~/Library/Application Support/Tether/backups/claude-settings.json.2026-12-16-before-m2` (M1 state) and
+  `~/.claude/settings.json.bak` (pre-M1 original).
+- Raw recordings with real prompts sit in `~/Library/Application Support/Tether/recordings/`. Delete when no
+  longer useful.
+- Headless `claude -p` runs appear as sessions and raise *finished* alerts. Detecting them needs the process
+  chain's arguments → M3 helper.
+- UX: the icon shows the most urgent state, so an unseen *finished* (e.g. a VS Code Claude session) hides
+  *working* elsewhere. Revisit with the notch UI (M6) and alerts (M7).
+- Sessions are kept in memory only; after an app restart a session reappears on its next hook event.
+- One recording showed two `SessionStart`s with different IDs from what was probably a double launch; the
+  first never sent more. PID liveness removes such leftovers if their process dies. Not seen again.
+- Carried from M1: the cross-user peer check can't be unit tested.
+
+**Deferred:**
+- `request` on events and rendering decisions back to Claude (`hookSpecificOutput.decision`), including
+  answering `AskUserQuestion` → **M9**.
+- `payload_format: "tether"` from third-party senders → Later (public protocol).
+- Tool summaries in the UI → M6.
+- Concurrent socket connections → M9 (unchanged from M1).
+
+**Tried and abandoned:**
+- Mapping `SubagentStart`/`SubagentStop` to tool events (the original §7.4 row): the internal `SubagentStop`
+  after every `Stop` wiped the *finished* alert. They're ignored now.
+
+**Starter prompt for M3:**
+
+```
+Start milestone M3 from docs/research.md §8 ("tether-hook helper + Claude installer"). Read CLAUDE.md,
+docs/research.md §8 and §9, docs/protocol.md, docs/adr/, and the Handoff section of
+.claude/plans/2026-12-16-m2-protocol-claude-sessions.md first (note: the installer must also remove the
+hand-added dev-hook.sh entries, and the helper must send the same envelope dev-hook.sh sends today). Plan before
+writing any code: give me the plan, save it to .claude/plans/, and wait for my approval. Use the tdd skill and keep
+testable logic in the TetherCore package. Work on a new branch off main (merge m2-protocol-claude-sessions first
+if it isn't merged yet).
+```

@@ -372,6 +372,18 @@ Source: [hooks reference](https://code.claude.com/docs/en/hooks).
     apart for a one-word `claude -p` reply. Headless runs fire these hooks too.
   - Hooks added to `settings.json` mid-session fired in the already-running interactive session, which
     confirms the file-watcher behavior above.
+- **Observed in M2** (2026-12-17, Claude Code 2.1.345–2.1.346, from payloads recorded with `scripts/dev-hook.sh`;
+  details and the resulting mapping rules are in [`docs/protocol.md`](protocol.md) §4):
+  - An internal `SubagentStop` (empty `agent_type`, no matching `SubagentStart`) arrives about 1 s after every
+    `Stop`. Real subagents run inside the `Agent` tool and send their own `agent_id`.
+  - `AskUserQuestion` goes through the permission flow: `PreToolUse`, then `PermissionRequest` for that tool,
+    then a generic `Notification` `permission_prompt` ("Claude needs your permission") about 6 s later.
+  - `permission_prompt` follows an unanswered `PermissionRequest` after about 6 s. `idle_prompt` comes 60 s
+    after `Stop`. `PermissionRequest` has no `tool_use_id`.
+  - In `auto` permission mode Claude rarely prompts, so `PermissionRequest` may never fire.
+  - Hooks run through a shell, and the hook's ancestor chain reaches the `claude` process (`$PPID` of an
+    `exec`'d script), which gives Tether a PID for the `kill(pid, 0)` liveness check.
+  - `StopFailure` (API errors) wasn't observed; its fixture follows the hooks docs.
 
 ### 4.2 Google Antigravity
 
