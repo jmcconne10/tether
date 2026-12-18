@@ -6,9 +6,11 @@ public enum ClaudeHookConfig {
     /// The hook command for a helper path. Fails open when the helper is gone (CLAUDE.md decision 2).
     /// The path is single-quoted for `sh`, so spaces, `$` and backslashes are literal; a single quote inside it
     /// becomes `'\''` (close the quote, an escaped quote, reopen).
-    public static func command(helperPath: String, agent: String = "claude-code") -> String {
+    /// `extraArguments` must be plain words (e.g. `--event Stop`): they're added unquoted.
+    public static func command(helperPath: String, agent: String = "claude-code", extraArguments: [String] = []) -> String {
         let quoted = "'" + helperPath.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
-        return #"f=\#(quoted); [ -x "$f" ] || exit 0; exec "$f" \#(agent)"#
+        let arguments = ([agent] + extraArguments).joined(separator: " ")
+        return #"f=\#(quoted); [ -x "$f" ] || exit 0; exec "$f" \#(arguments)"#
     }
 
     /// Tether's hooks are recognized by the helper's location inside an app bundle, whatever the bundle's path,

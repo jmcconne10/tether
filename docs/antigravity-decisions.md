@@ -43,7 +43,7 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Reason:** install and uninstall touch only our entry; workspace files (`.agents/hooks.json`) belong to projects.
 - **Re-check:** a hook in the global file still fires in each product; the schema (entry → events) is unchanged.
 - **If it changes:** update `AntigravityHookConfig` and its validator.
-- **Status:** planned (M5 steps 6-7).
+- **Status:** config built (`AntigravityHookConfig`); installer planned (M5 step 7).
 
 ### A3. Strict validation before and after writing hooks.json (Safety)
 - **Assumes:** a malformed hooks.json is rejected **entirely**, silently disabling every hook the user has.
@@ -51,13 +51,13 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
   rejects would leave our hooks silently dead.
 - **Re-check:** the documented schema (handler fields, which events take matcher groups) and whether new keys appeared.
 - **If it changes:** update the validator; unknown keys are already allowed so new fields don't cause refusals.
-- **Status:** planned (M5 step 6).
+- **Status:** built (`AntigravityHookConfig.validate`, run on the existing document and on the result). A matcher group without `matcher` is accepted (not documented either way).
 
 ### A4. No `PostInvocation` hook (Scope)
 - **Assumes:** PostInvocation adds nothing Tether needs: a PreInvocation or Stop follows it within ~30 ms (M4 timelines).
 - **Reason:** it fires after every model call, so skipping it saves a helper launch per call.
 - **Re-check:** if a future version puts something useful on PostInvocation (e.g. an error), add it back.
-- **Status:** planned (M5 step 6).
+- **Status:** built (`AntigravityHookConfig.events`).
 
 ### A5. Detected by `~/.gemini/antigravity`, `antigravity-ide` or `antigravity-cli` (Detection)
 - **Assumes:** these folders exist once a product has run; `~/.gemini` alone is shared with Gemini CLI.

@@ -230,3 +230,7 @@ Docs:
   `tetherEvents`). `ClaudeHookFormat` + a thin `ClaudeInstaller` keep the old API; `ClaudeHookConfig.ShapeError` is now an
   alias of `HookConfigShapeError`. No test file changed; 174 pass; app builds. One addition: creating a missing config
   file also creates its folder (0755), for `~/.gemini/config/`. **Next:** step 6, `AntigravityHookConfig` + validator.
+- **Step 6 done** (2026-12-18): `AntigravityHookConfig` (install in place or at the end, refuse a foreign `"tether"`
+  entry, remove only ours, list events) with `validate` in the same file instead of a separate validator type.
+  `ClaudeHookConfig.command` gained `extraArguments`. 4 test functions plus 2 tables (17 cases); 182 pass.
+  **Next:** step 7, Antigravity installer.
