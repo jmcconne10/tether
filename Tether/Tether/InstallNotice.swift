@@ -15,10 +15,15 @@ final class InstallNoticeController {
         window.title = "Tether"
         window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
+        // An agent app launched in the background can't make itself active (macOS treats activate() as a
+        // request and may refuse it), so the window would open behind the user's current app. Float it and
+        // bring it forward regardless; the notice must be seen (CLAUDE.md decision 6). Found in M3 testing.
+        window.level = .floating
         window.center()
         self.window = window
         NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.makeKey()
     }
 
     private func close() {
