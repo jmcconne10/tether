@@ -36,8 +36,10 @@ public enum HookHelper {
         let host = HostInfo(hookPID: hookPID, processChain: chain, tty: tty)
         guard let data = envelope(agent: arguments[1], payload: stdin, host: host, receivedAt: now) else { return }
         if record {
+            let options = Array(arguments.dropFirst(2))
+            let event = options.firstIndex(of: "--event").flatMap { $0 + 1 < options.count ? options[$0 + 1] : nil }
             PayloadRecorder.write(envelope: data, payload: String(decoding: stdin, as: UTF8.self), agent: arguments[1],
-                                  hookPID: hookPID, now: now, root: recordingsRoot)
+                                  hookPID: hookPID, now: now, root: recordingsRoot, eventArgument: event)
         } else {
             sender.send(data, toSocketAt: socketPath)
         }

@@ -141,4 +141,10 @@ next prompt. Note anything odd in the Notes column, especially **whether an appr
   undocumented fields `invocationNum`, `initialNumSteps`, `executionNum`; `read_file` Pre→Post gap 25 ms. Those smoke
   recordings were deleted to start step 3 clean; a headless run gets re-recorded in step 4 for a fixture.
   Probe folder `~/tether-probe` created (delete at wrap).
-- **Next:** step 3, the owner runs the checklist above in App, IDE and CLI.
+- **Step 3 deviation** (2026-12-18): the App (2.9.1) run of prompt #1 showed its payloads have **no `hookEventName`**
+  (also no `rootConversationId`, `cwd`, `lastUserInput`), and PreInvocation/PostInvocation look identical. Added
+  `--event <name>` to the recorder (saved as `event_arg`, names the file; 3 tests, 127 pass) and rewrote hooks.json so
+  each event's command passes its name. Also seen: the IDE's agent runs the bundled `agy` under "Antigravity IDE Helper
+  (Plugin)", with `transcriptPath` under `~/.gemini/antigravity/` (not `antigravity-ide/`), so product detection must
+  use the process chain. Recordings of the owner's unrelated IDE work and the first App attempt were deleted.
+- **Next:** step 3 again, the full checklist in a fresh App conversation, then IDE and CLI.
