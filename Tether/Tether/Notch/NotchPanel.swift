@@ -28,11 +28,16 @@ final class NotchPanel: NSPanel {
 }
 
 /// The panel's root view. Clicks outside `activeRect` must reach the menu bar or the window behind (decision 7),
-/// so `hitTest` returns nil there.
+/// so `hitTest` returns nil there. A tracking area on the same rect reports hover.
 @MainActor
 final class NotchContainerView: NSView {
     /// The part of the view that's currently drawn, in this view's coordinates (origin bottom left).
-    var activeRect: NSRect = .zero
+    var activeRect: NSRect = .zero {
+        didSet { if activeRect != oldValue { updateTrackingAreas() } }
+    }
+    var onMouseEntered: (() -> Void)?
+    var onMouseExited: (() -> Void)?
+    private var trackingArea: NSTrackingArea?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         // `point` is in the superview's coordinates.
@@ -40,4 +45,22 @@ final class NotchContainerView: NSView {
         guard activeRect.contains(local) else { return nil }
         return super.hitTest(point)
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        // .activeAlways: the panel never becomes key, and hover must still work.
+        let area = NSTrackingArea(rect: activeRect, options: [.mouseEnteredAndExited, .activeAlways],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        trackingArea = area
+        // The rect can move under a still pointer (the shape grew or shrank), which sends no enter or exit.
+        if let window {
+            let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            activeRect.contains(pointer) ? onMouseEntered?() : onMouseExited?()
+        }
+    }
+
+    override func mouseEntered(with event: NSEvent) { onMouseEntered?() }
+    override func mouseExited(with event: NSEvent) { onMouseExited?() }
 }

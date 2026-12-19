@@ -11,18 +11,24 @@ struct TetherApp: App {
         MenuBarExtra {
             MenuContent(appDelegate: appDelegate)
         } label: {
-            StatusIcon(state: appDelegate.store.mostUrgentState)
+            StatusIcon(state: appDelegate.store.mostUrgentState,
+                       count: NotchSummary(rows: appDelegate.store.sortedSessions).needsYouCount)
         }
     }
 }
 
-/// The menu bar icon: the state of the session that most needs you.
+/// The menu bar icon: the state of the session that most needs you, and how many need you when more than one does
+/// (one state alone could hide another agent's alert, noticed in M5).
 private struct StatusIcon: View {
     let state: SessionState?
+    let count: Int
 
     var body: some View {
-        Image(systemName: state?.symbolName ?? "circle")
-            .accessibilityLabel(state?.title ?? "No sessions")
+        HStack(spacing: 2) {
+            Image(systemName: state?.symbolName ?? "circle")
+            if count > 1 { Text("\(count)") }
+        }
+        .accessibilityLabel(count > 1 ? "\(count) sessions need you" : state?.title ?? "No sessions")
     }
 }
 
@@ -41,7 +47,7 @@ private struct MenuContent: View {
                 store.markSeen(session.key)
             } label: {
                 Image(systemName: session.state.symbolName)
-                Text("\(session.projectName) — \(session.title) · \(session.agentLabel) · \(Self.age(since: session.stateChangedAt))")
+                Text("\(session.projectName) — \(session.title) · \(session.agentLabel) · \(session.age(at: .now))")
             }
         }
         if let problem = store.listenerProblem {
@@ -51,6 +57,8 @@ private struct MenuContent: View {
         Divider()
         AgentHooksSection(hooks: appDelegate.claudeHooks)
         AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },
+                                              set: { appDelegate.notch.setEnabled($0) }))
         NotchDisplayMenu(notch: appDelegate.notch)
         Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
             get: { store.inferApprovalWaits },
@@ -60,16 +68,6 @@ private struct MenuContent: View {
             .disabled(!sessions.contains { $0.state.isFinished })
         Button("Quit Tether") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
-    }
-
-    /// "now", "3m", "2h": short enough for a menu row. Recomputed each time the menu redraws.
-    private static func age(since date: Date) -> String {
-        let seconds = max(0, Int(Date.now.timeIntervalSince(date)))
-        switch seconds {
-        case ..<60: return "now"
-        case ..<3600: return "\(seconds / 60)m"
-        default: return "\(seconds / 3600)h"
-        }
     }
 }
 
@@ -107,49 +105,6 @@ private struct AgentHooksSection: View {
         case .problem(let message):
             Text("\(hooks.displayName) hooks: \(message)")
             Button("Try Installing Again") { Task { await hooks.install() } }
-        }
-    }
-}
-
-private extension Session {
-    /// The state in words; an inferred alert says it's a guess (ADR 0003).
-    var title: String {
-        state == .needsPermission && attentionIsInferred ? "Probably waiting for approval" : state.title
-    }
-
-    /// Which agent, and which product where known (Antigravity App, IDE or CLI; M6 shows this better).
-    var agentLabel: String {
-        switch product ?? key.agent {
-        case "claude-code": "Claude Code"
-        case "antigravity-app": "Antigravity App"
-        case "antigravity-ide": "Antigravity IDE"
-        case "antigravity-cli": "Antigravity CLI"
-        case "antigravity": "Antigravity"
-        case let other: other
-        }
-    }
-}
-
-private extension SessionState {
-    var symbolName: String {
-        switch self {
-        case .idle: "circle"
-        case .working: "circle.dotted"
-        case .needsPermission: "hand.raised.circle.fill"
-        case .needsInput: "questionmark.circle.fill"
-        case .finished(error: nil): "checkmark.circle.fill"
-        case .finished: "xmark.circle.fill"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .idle: "Idle"
-        case .working: "Working…"
-        case .needsPermission: "Needs permission"
-        case .needsInput: "Needs input"
-        case .finished(error: nil): "Finished"
-        case .finished(let error?): "Failed: \(error)"
         }
     }
 }

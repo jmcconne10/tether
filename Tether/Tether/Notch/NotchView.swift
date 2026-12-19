@@ -1,0 +1,177 @@
+import SwiftUI
+import TetherCore
+
+/// Whether the notch overlay is open. Owned by `NotchController`, which drives it from hover and clicks.
+@MainActor
+@Observable
+final class NotchViewModel {
+    var expanded = false
+}
+
+/// The visible notch: a black shape hanging from the top of the screen that grows out of the physical notch.
+///
+/// Collapsed (M6 plan decision 3): nothing to show → exactly the notch, so it looks untouched; something working → a
+/// small working hint in a wing; something needs you → the most urgent state's icon and color on the left, the count
+/// on the right, dimmed when it's only a guess. Expanded: the session list, one row per session.
+struct NotchView: View {
+    let store: SessionStore
+    let model: NotchViewModel
+    let layout: NotchLayout
+    /// Tells the controller which part of the window is visible, for click-through and hover (decision 7).
+    let onVisibleSizeChange: (CGSize) -> Void
+    let onToggle: () -> Void
+
+    var body: some View {
+        let rows = store.sortedSessions
+        let summary = NotchSummary(rows: rows)
+        let size = Self.visibleSize(summary: summary, rows: rows.count, expanded: model.expanded, layout: layout)
+        ZStack(alignment: .top) {
+            NotchShape(radius: model.expanded ? 18 : layout.notchSize.height / 3)
+                .fill(.black)
+            if model.expanded {
+                ExpandedList(rows: rows, store: store, topInset: layout.notchSize.height)
+                    .transition(.opacity.animation(.easeOut(duration: 0.15).delay(0.1)))
+            } else {
+                CollapsedWings(summary: summary, notchSize: layout.notchSize)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        // Fully transparent when there's nothing to say on a screen without a notch: a black pill on its own would
+        // just be clutter. Over a real notch the black shape blends in anyway.
+        .opacity(Self.isHidden(summary: summary, expanded: model.expanded, layout: layout) ? 0 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onToggle)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(model.expanded ? .spring(response: 0.4, dampingFraction: 0.8)
+                                  : .spring(response: 0.45, dampingFraction: 1), value: size)
+        .onChange(of: size, initial: true) { _, new in onVisibleSizeChange(new) }
+    }
+
+    static let wingWidth: CGFloat = 34
+    static let workingWingWidth: CGFloat = 26
+    static let expandedWidth: CGFloat = 420
+    static let rowHeight: CGFloat = 40
+
+    /// How big the visible shape is in each state. The window is fixed; only this changes.
+    static func visibleSize(summary: NotchSummary, rows: Int, expanded: Bool, layout: NotchLayout) -> CGSize {
+        let notch = layout.notchSize
+        if expanded {
+            let height = notch.height + 10 + CGFloat(max(rows, 1)) * rowHeight + 10
+            return CGSize(width: max(expandedWidth, notch.width),
+                          height: min(height, NotchController.windowSize.height - 4))
+        }
+        if summary.topState != nil { return CGSize(width: notch.width + 2 * wingWidth, height: notch.height) }
+        if summary.isWorking { return CGSize(width: notch.width + 2 * workingWingWidth, height: notch.height) }
+        return notch
+    }
+
+    static func isHidden(summary: NotchSummary, expanded: Bool, layout: NotchLayout) -> Bool {
+        !layout.hasNotch && !expanded && summary.topState == nil && !summary.isWorking
+    }
+}
+
+/// Square top corners (it hangs from the screen edge), rounded bottom corners.
+private struct NotchShape: Shape {
+    var radius: CGFloat
+    var animatableData: CGFloat {
+        get { radius }
+        set { radius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius).path(in: rect)
+    }
+}
+
+private struct CollapsedWings: View {
+    let summary: NotchSummary
+    let notchSize: CGSize
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Group {
+                if let state = summary.topState {
+                    Image(systemName: state.symbolName)
+                        .foregroundStyle(state.color.opacity(summary.topIsGuess ? 0.55 : 1))
+                } else if summary.isWorking {
+                    Image(systemName: "circle.dotted")
+                        .foregroundStyle(.white.opacity(0.7))
+                        .symbolEffect(.rotate, options: .repeating)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            // The physical notch: nothing can be drawn there.
+            Color.clear.frame(width: notchSize.width)
+            Group {
+                if summary.topState != nil {
+                    Text("\(summary.needsYouCount)")
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .frame(height: notchSize.height)
+    }
+}
+
+private struct ExpandedList: View {
+    let rows: [Session]
+    let store: SessionStore
+    let topInset: CGFloat
+
+    var body: some View {
+        // Ages are recomputed every 30 s while the list is open.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(spacing: 0) {
+                if rows.isEmpty {
+                    Text("No active sessions")
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(height: NotchView.rowHeight)
+                }
+                ForEach(rows, id: \.key) { session in
+                    SessionRow(session: session, now: context.date) { store.markSeen(session.key) }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, topInset + 10)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// One session. Clicking it marks it as seen (jumping to the terminal comes in M8). Opening the list doesn't count
+/// as seeing anything (open question 1, decided 2026-12-18).
+private struct SessionRow: View {
+    let session: Session
+    let now: Date
+    let onClick: () -> Void
+
+    var body: some View {
+        Button(action: onClick) {
+            HStack(spacing: 10) {
+                Image(systemName: session.state.symbolName)
+                    .foregroundStyle(session.state.color.opacity(session.attentionIsInferred ? 0.55 : 1))
+                    .font(.system(size: 16))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(session.projectName)
+                        .foregroundStyle(.white)
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("\(session.title) · \(session.agentLabel)")
+                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.system(size: 11))
+                }
+                .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(session.age(at: now))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 11).monospacedDigit())
+            }
+            .frame(height: NotchView.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -3,7 +3,8 @@ import Observation
 import SwiftUI
 import TetherCore
 
-/// Builds the notch overlay and keeps it on the right screen (CLAUDE.md decision 7).
+/// Builds the notch overlay, keeps it on the right screen (CLAUDE.md decision 7), and opens and closes it on hover
+/// and click.
 @MainActor
 @Observable
 final class NotchController {
@@ -12,20 +13,31 @@ final class NotchController {
     /// The display the overlay is on right now, if any.
     private(set) var currentDisplay: DisplayInfo?
     private(set) var preference: DisplayPreference
+    /// The "Show in Notch" menu setting (on by default). Off hides the overlay; the menu bar item always stays.
+    private(set) var isEnabled: Bool
 
     @ObservationIgnored private var panel: NotchPanel?
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var hoverTask: Task<Void, Never>?
+    @ObservationIgnored private let store: SessionStore
+    @ObservationIgnored private let model = NotchViewModel()
 
     /// The window is fixed and large enough for the expanded list; only the shape inside it changes.
     static let windowSize = CGSize(width: 640, height: 300)
     /// Displays reconnect in stages after sleep, so wait for the changes to settle (docs/research.md §3.1).
     private static let screenChangeDebounce: Duration = .milliseconds(500)
     private static let preferenceKey = "notchDisplay"
-    /// Extra width either side of the physical notch, so the spike shape is visible past it (replaced in step 4).
-    private static let spikeWingWidth: CGFloat = 30
+    static let enabledKey = "showNotch"
+    /// Hover this long before the list opens, so passing the pointer over the notch on the way to the menu bar doesn't.
+    private static let expandDelay: Duration = .milliseconds(300)
+    /// Wait this long after the pointer leaves before closing, so a brief slip outside doesn't.
+    private static let collapseDelay: Duration = .milliseconds(500)
 
-    init() {
+    init(store: SessionStore) {
+        self.store = store
+        UserDefaults.standard.register(defaults: [Self.enabledKey: true])
+        isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         preference = UserDefaults.standard.data(forKey: Self.preferenceKey)
             .flatMap { try? JSONDecoder().decode(DisplayPreference.self, from: $0) } ?? .automatic
     }
@@ -47,6 +59,12 @@ final class NotchController {
         rebuild()
     }
 
+    func setEnabled(_ on: Bool) {
+        isEnabled = on
+        UserDefaults.standard.set(on, forKey: Self.enabledKey)
+        rebuild()
+    }
+
     private func scheduleRebuild() {
         rebuildTask?.cancel()
         rebuildTask = Task { @MainActor [weak self] in
@@ -59,22 +77,28 @@ final class NotchController {
     /// Reads the screens, picks one and moves the single panel there. Never creates a second panel.
     private func rebuild() {
         displays = NSScreen.screens.compactMap { DisplayInfo(screen: $0) }
-        guard let display = DisplayChooser.choose(from: displays, preference: preference) else {
+        guard isEnabled, let display = DisplayChooser.choose(from: displays, preference: preference) else {
             currentDisplay = nil
+            model.expanded = false
             panel?.orderOut(nil)
             return
         }
         currentDisplay = display
         let size = Self.windowSize
         let layout = NotchLayout.compute(for: display, windowSize: size)
-        let shape = layout.notchSize
-        let shapeSize = CGSize(width: shape.width + 2 * Self.spikeWingWidth, height: shape.height)
 
         let container = NotchContainerView(frame: NSRect(origin: .zero, size: size))
-        // AppKit's y axis points up: the shape hugs the top edge of the window.
-        container.activeRect = NSRect(x: (size.width - shapeSize.width) / 2, y: size.height - shapeSize.height,
-                                      width: shapeSize.width, height: shapeSize.height)
-        let hosting = NSHostingView(rootView: SpikeNotchView(shapeSize: shapeSize))
+        container.onMouseEntered = { [weak self] in self?.pointerEntered() }
+        container.onMouseExited = { [weak self] in self?.pointerExited() }
+        let view = NotchView(
+            store: store, model: model, layout: layout,
+            onVisibleSizeChange: { [weak container] visible in
+                // AppKit's y axis points up: the shape hugs the top edge of the window.
+                container?.activeRect = NSRect(x: (size.width - visible.width) / 2, y: size.height - visible.height,
+                                               width: visible.width, height: visible.height)
+            },
+            onToggle: { [weak self] in self?.toggle() })
+        let hosting = NSHostingView(rootView: view)
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
         container.addSubview(hosting)
@@ -85,18 +109,31 @@ final class NotchController {
         panel.orderFrontRegardless()
         self.panel = panel
     }
-}
 
-/// Spike only: a shape at the notch that changes color on click, to show which clicks land on it.
-private struct SpikeNotchView: View {
-    let shapeSize: CGSize
-    @State private var clicked = false
+    // MARK: Hover and click (plan decision 6)
 
-    var body: some View {
-        UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
-            .fill(clicked ? Color.green : Color.orange)
-            .frame(width: shapeSize.width, height: shapeSize.height)
-            .onTapGesture { clicked.toggle() }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    private func toggle() {
+        hoverTask?.cancel()
+        model.expanded.toggle()
+    }
+
+    private func pointerEntered() {
+        hoverTask?.cancel()
+        guard !model.expanded else { return }
+        hoverTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.expandDelay)
+            guard !Task.isCancelled else { return }
+            self?.model.expanded = true
+        }
+    }
+
+    private func pointerExited() {
+        hoverTask?.cancel()
+        guard model.expanded else { return }
+        hoverTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.collapseDelay)
+            guard !Task.isCancelled else { return }
+            self?.model.expanded = false
+        }
     }
 }
