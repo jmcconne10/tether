@@ -90,7 +90,9 @@ private struct CollapsedWings: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Group {
+            // ZStack, not Group: an empty Group drops out of the layout along with its frame. With no count on the
+            // right, the left wing then took both wings' width and its icon slid behind the notch (seen 2026-12-19).
+            ZStack {
                 if let state = summary.topState {
                     Image(systemName: state.symbolName)
                         .foregroundStyle(state.color.opacity(summary.topIsGuess ? 0.55 : 1))
@@ -103,7 +105,7 @@ private struct CollapsedWings: View {
             .frame(maxWidth: .infinity)
             // The physical notch: nothing can be drawn there.
             Color.clear.frame(width: notchSize.width)
-            Group {
+            ZStack {
                 if summary.topState != nil {
                     Text("\(summary.needsYouCount)")
                         .monospacedDigit()

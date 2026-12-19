@@ -10,11 +10,13 @@ final class NotchPanel: NSPanel {
     init(contentRect: NSRect) {
         super.init(contentRect: contentRect, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
+        // Before `level`: setting this resets the level to .floating, which is below the menu bar, and macOS then pushes
+        // the window down under the menu bar (seen 2026-12-19).
+        isFloatingPanel = true
         // Above the menu bar, so it can cover the notch area.
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         // Every Space, next to full-screen apps, still during Space switches, skipped by Cmd-`.
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        isFloatingPanel = true
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false

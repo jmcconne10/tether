@@ -83,6 +83,8 @@ private struct NotchDisplayMenu: View {
                 Text(display.name).tag(DisplayPreference.display(id: display.id, name: display.name))
             }
         }
+        // With the overlay off, picking a display would do nothing visible and look broken (owner's check, 2026-12-19).
+        .disabled(!notch.isEnabled)
     }
 }
 
