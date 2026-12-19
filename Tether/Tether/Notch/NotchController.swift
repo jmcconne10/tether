@@ -20,6 +20,9 @@ final class NotchController {
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
+    /// Set when a click closes the list while the pointer is still on the notch. The shape shrinks under the pointer,
+    /// which looks like a fresh hover; without this the list reopens right after closing (owner's check, 2026-12-18).
+    @ObservationIgnored private var ignoreHoverUntilExit = false
     @ObservationIgnored private let store: SessionStore
     @ObservationIgnored private let model = NotchViewModel()
 
@@ -115,11 +118,12 @@ final class NotchController {
     private func toggle() {
         hoverTask?.cancel()
         model.expanded.toggle()
+        ignoreHoverUntilExit = !model.expanded
     }
 
     private func pointerEntered() {
         hoverTask?.cancel()
-        guard !model.expanded else { return }
+        guard !model.expanded, !ignoreHoverUntilExit else { return }
         hoverTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.expandDelay)
             guard !Task.isCancelled else { return }
@@ -129,6 +133,7 @@ final class NotchController {
 
     private func pointerExited() {
         hoverTask?.cancel()
+        ignoreHoverUntilExit = false
         guard model.expanded else { return }
         hoverTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.collapseDelay)
