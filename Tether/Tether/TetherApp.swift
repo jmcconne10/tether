@@ -51,6 +51,7 @@ private struct MenuContent: View {
         Divider()
         AgentHooksSection(hooks: appDelegate.claudeHooks)
         AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        NotchDisplayMenu(notch: appDelegate.notch)
         Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
             get: { store.inferApprovalWaits },
             set: { appDelegate.setInferApprovalWaits($0) }))
@@ -68,6 +69,21 @@ private struct MenuContent: View {
         case ..<60: return "now"
         case ..<3600: return "\(seconds / 60)m"
         default: return "\(seconds / 3600)h"
+        }
+    }
+}
+
+/// Which display the notch overlay uses: Automatic (the built-in display, or the one with the menu bar when the lid
+/// is closed) or a display the user picked, remembered across launches.
+private struct NotchDisplayMenu: View {
+    let notch: NotchController
+
+    var body: some View {
+        Picker("Notch Display", selection: Binding(get: { notch.preference }, set: { notch.setPreference($0) })) {
+            Text("Automatic").tag(DisplayPreference.automatic)
+            ForEach(notch.displays, id: \.id) { display in
+                Text(display.name).tag(DisplayPreference.display(id: display.id, name: display.name))
+            }
         }
     }
 }
