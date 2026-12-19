@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let claudeHooks = AgentHooks(displayName: "Claude Code")
     let antigravityHooks = AgentHooks(displayName: "Antigravity")
     private let notice = InstallNoticeController()
+    private let notch = NotchController()
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
@@ -66,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             claudeHooks.reportMissingHelper()
             antigravityHooks.reportMissingHelper()
         }
+
+        notch.show()
 
         sweepTask = Task { @MainActor in
             while !Task.isCancelled {
