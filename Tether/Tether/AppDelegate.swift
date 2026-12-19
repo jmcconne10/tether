@@ -1,4 +1,5 @@
 import AppKit
+import os
 import TetherCore
 
 /// Hooks into the app's launch and quit, which SwiftUI's `App` doesn't expose directly.
@@ -14,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
     private var approvalTask: Task<Void, Never>?
+
+    private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "approval-guess")
 
     /// How often dead and idle sessions are cleaned up (docs/protocol.md §3, Cleanup).
     private static let sweepInterval: Duration = .seconds(15)
@@ -91,9 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         approvalTask?.cancel()
         approvalTask = nil
         guard let deadline = store.nextApprovalDeadline else { return }
+        Self.log.debug("approval check in \(deadline.timeIntervalSinceNow, format: .fixed(precision: 2)) s")
         approvalTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
+            Self.log.debug("approval check firing")
             store.fireDueApprovalWaits()
             scheduleApprovalCheck()
         }
