@@ -19,7 +19,7 @@ public struct NotchSummary: Sendable, Equatable {
     }
 
     public init(rows: [Session]) {
-        let needsYou = rows.filter { $0.state.urgency >= SessionState.finished(error: nil).urgency }
+        let needsYou = rows.filter(\.state.needsUser)
         needsYouCount = needsYou.count
         topState = needsYou.max { $0.state.urgency < $1.state.urgency }?.state
         let top = topState

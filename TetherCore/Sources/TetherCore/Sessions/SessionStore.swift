@@ -38,7 +38,22 @@ public final class SessionStore {
         self.now = now
     }
 
-    public func apply(_ event: TetherEvent) {
+    /// Returns the rows this event made need the user.
+    @discardableResult
+    public func apply(_ event: TetherEvent) -> [AttentionAlert] {
+        alerts { update(event) }
+    }
+
+    /// Runs a change and returns the rows whose state it turned into one that needs the user. Comparing rows, not
+    /// sessions, means a subagent's question alerts once, as its root; comparing states means the follow-up hooks for
+    /// one wait (Claude's permission_prompt ~6 s after PermissionRequest) don't alert again.
+    private func alerts(from change: () -> Void) -> [AttentionAlert] {
+        let before = Dictionary(uniqueKeysWithValues: rows.map { ($0.key, $0.state) })
+        change()
+        return rows.filter { $0.state.needsUser && before[$0.key] != $0.state }.map(AttentionAlert.init)
+    }
+
+    private func update(_ event: TetherEvent) {
         // Headless runs (`claude -p`) have no one to alert, so they never become sessions.
         guard event.session.interactive != false else { return }
         let key = SessionKey(agent: event.agent, id: event.session.id)
@@ -61,7 +76,13 @@ public final class SessionStore {
 
     /// Turns every pending tool whose deadline has passed into an inferred approval wait. The app calls this from a
     /// task that sleeps until `nextApprovalDeadline`.
-    public func fireDueApprovalWaits() {
+    /// Returns the rows it made need the user.
+    @discardableResult
+    public func fireDueApprovalWaits() -> [AttentionAlert] {
+        alerts { inferDueApprovalWaits() }
+    }
+
+    private func inferDueApprovalWaits() {
         let date = now()
         for (key, pending) in pendingApprovals where pending.deadline <= date {
             pendingApprovals[key] = nil

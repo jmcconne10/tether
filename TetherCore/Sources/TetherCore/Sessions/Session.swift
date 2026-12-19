@@ -18,6 +18,14 @@ public enum SessionState: Sendable, Equatable {
         }
     }
 
+    /// Waiting for the user, or finished and not yet seen.
+    public var needsUser: Bool {
+        switch self {
+        case .idle, .working: false
+        case .needsPermission, .needsInput, .finished: true
+        }
+    }
+
     public var isFinished: Bool {
         if case .finished = self { true } else { false }
     }
@@ -48,6 +56,9 @@ public struct Session: Sendable, Equatable {
     public private(set) var product: String?
     /// The agent's PID, for the liveness check. nil when unknown (e.g. bare payloads).
     public private(set) var agentPID: Int32?
+    /// The processes the agent runs under, up to its terminal or editor app, for "is the user looking at it?".
+    /// Empty when unknown.
+    public private(set) var hostPIDs: Set<Int32> = []
     public private(set) var lastEventAt: Date
     /// When `state` last changed; the menu shows the session's age from this.
     public private(set) var stateChangedAt: Date
@@ -80,6 +91,7 @@ public struct Session: Sendable, Equatable {
         next.parentID = event.session.parentID ?? parentID
         next.product = event.product ?? product
         next.agentPID = event.host?.agentPID ?? agentPID
+        if let chain = event.host?.processChain { next.hostPIDs = Set(chain.map(\.pid)) }
         next.lastEventAt = event.time
         switch event.kind {
         case .sessionStarted, .turnInterrupted:
