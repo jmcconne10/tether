@@ -19,9 +19,15 @@ final class BannerCenter: NSObject, UNUserNotificationCenterDelegate {
         (try? await center.requestAuthorization(options: [.alert])) ?? false
     }
 
-    /// The user said no, or turned Tether's notifications off in System Settings.
-    func isDenied() async -> Bool {
-        await center.notificationSettings().authorizationStatus == .denied
+    /// What macOS currently does with Tether's notifications. `blocked`: the user said no, or they're allowed but shown
+    /// neither on the desktop nor in Notification Center. macOS can accept a notification without an error and still
+    /// show nothing (seen 2026-12-19), so a successful `show` proves nothing.
+    func permission() async -> (blocked: Bool, summary: String) {
+        let settings = await center.notificationSettings()
+        let invisible = settings.alertStyle == .none && settings.notificationCenterSetting != .enabled
+        return (settings.authorizationStatus == .denied || invisible,
+                "status \(settings.authorizationStatus.rawValue), style \(settings.alertStyle.rawValue), "
+                    + "center \(settings.notificationCenterSetting.rawValue)")
     }
 
     /// Shows a notification, replacing any earlier one with the same identifier.

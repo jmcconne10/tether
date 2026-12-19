@@ -17,6 +17,8 @@ final class AlertController {
     @ObservationIgnored private let store: SessionStore
     /// What each session's notification says, to notice when it's out of date.
     @ObservationIgnored private var shown: [SessionKey: SessionState] = [:]
+    /// The last permission logged, so the regular check only logs changes.
+    @ObservationIgnored private var lastPermission: String?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
 
     private static let soundsKey = "playSounds"
@@ -88,8 +90,13 @@ final class AlertController {
 
     /// The user can change the permission in System Settings at any time, and macOS doesn't tell the app.
     func refreshPermission() async {
-        let denied = settings.showNotifications ? await banners.isDenied() : false
-        if notificationsBlocked != denied { notificationsBlocked = denied }
+        let permission = await banners.permission()
+        if permission.summary != lastPermission {
+            lastPermission = permission.summary
+            Self.log.debug("macOS notifications: \(permission.summary, privacy: .public)")
+        }
+        let blocked = settings.showNotifications && permission.blocked
+        if notificationsBlocked != blocked { notificationsBlocked = blocked }
     }
 
     func openSystemSettings() {

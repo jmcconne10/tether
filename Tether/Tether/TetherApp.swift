@@ -58,6 +58,11 @@ private struct MenuContent: View {
         AgentHooksSection(hooks: appDelegate.claudeHooks)
         AgentHooksSection(hooks: appDelegate.antigravityHooks)
         AlertsMenu(alerts: appDelegate.alerts)
+        // Here, not inside the submenu: the owner turned notifications on, macOS refused, and the note went unseen.
+        if appDelegate.alerts.notificationsBlocked {
+            Text("macOS is blocking Tether's notifications")
+            Button("Open Notification Settings…") { appDelegate.alerts.openSystemSettings() }
+        }
         Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },
                                               set: { appDelegate.notch.setEnabled($0) }))
         NotchDisplayMenu(notch: appDelegate.notch)
@@ -82,10 +87,6 @@ private struct AlertsMenu: View {
                                                 set: { alerts.setPlaySounds($0) }))
             Toggle("Show Notifications", isOn: Binding(get: { alerts.settings.showNotifications },
                                                        set: { alerts.setShowNotifications($0) }))
-            if alerts.notificationsBlocked {
-                Text("macOS is blocking Tether's notifications")
-                Button("Open Notification Settings…") { alerts.openSystemSettings() }
-            }
             Divider()
             agentToggle("Claude Code", agent: "claude-code")
             agentToggle("Antigravity", agent: "antigravity")
