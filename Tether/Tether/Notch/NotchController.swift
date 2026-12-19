@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TetherCore
 
 /// Builds the notch overlay and keeps it on the right screen.
 ///
@@ -17,10 +18,11 @@ final class NotchController {
 
     func show() {
         guard let screen = Self.preferredScreen() else { return }
+        guard let display = DisplayInfo(screen: screen) else { return }
         let size = Self.windowSize
-        let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
-                           width: size.width, height: size.height)
-        let shape = Self.notchSize(on: screen)
+        let layout = NotchLayout.compute(for: display, windowSize: size)
+        let frame = layout.windowFrame
+        let shape = layout.notchSize
         let shapeSize = NSSize(width: shape.width + 2 * Self.spikeWingWidth, height: shape.height)
 
         let container = NotchContainerView(frame: NSRect(origin: .zero, size: size))
@@ -45,21 +47,7 @@ final class NotchController {
 
     /// The built-in display if there is one (it disappears when the lid is closed), else the main display.
     private static func preferredScreen() -> NSScreen? {
-        NSScreen.screens.first { screen in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-            else { return false }
-            return CGDisplayIsBuiltin(id) != 0
-        } ?? NSScreen.main
-    }
-
-    /// The notch's size from public APIs (decision 7): its height is the top safe-area inset, and its width is what
-    /// the menu bar areas either side of it leave. No notch → a menu-bar-height pill.
-    private static func notchSize(on screen: NSScreen) -> NSSize {
-        let height = screen.safeAreaInsets.top
-        if height > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            return NSSize(width: screen.frame.width - left.width - right.width, height: height)
-        }
-        return NSSize(width: 224, height: screen.frame.maxY - screen.visibleFrame.maxY)
+        NSScreen.screens.first { $0.displayID.map { CGDisplayIsBuiltin($0) != 0 } ?? false } ?? NSScreen.main
     }
 }
 
