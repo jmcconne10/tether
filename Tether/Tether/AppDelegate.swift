@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let antigravityHooks = AgentHooks(displayName: "Antigravity")
     private let notice = InstallNoticeController()
     private(set) lazy var notch = NotchController(store: store)
+    private(set) lazy var alerts = AlertController(store: store)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
@@ -24,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// UserDefaults key for the "guess when Antigravity is waiting for approval" setting (on by default).
     static let inferApprovalWaitsKey = "inferApprovalWaits"
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        alerts.start()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: [Self.inferApprovalWaitsKey: true])
         store.inferApprovalWaits = UserDefaults.standard.bool(forKey: Self.inferApprovalWaitsKey)
@@ -36,7 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // DispatchQueue.main keeps events in arrival order (unstructured Tasks don't promise that).
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    store.apply(event)
+                    let alerts = store.apply(event)
+                    self?.alerts.deliver(alerts)
                     self?.scheduleApprovalCheck()
                 }
             }
@@ -73,10 +79,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         notch.start()
 
-        sweepTask = Task { @MainActor in
+        sweepTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.sweepInterval)
                 store.sweep()
+                await self?.alerts.refreshPermission()
             }
         }
     }
@@ -99,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
             Self.log.debug("approval check firing")
-            store.fireDueApprovalWaits()
+            alerts.deliver(store.fireDueApprovalWaits())
             scheduleApprovalCheck()
         }
     }

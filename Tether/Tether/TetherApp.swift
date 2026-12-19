@@ -57,6 +57,7 @@ private struct MenuContent: View {
         Divider()
         AgentHooksSection(hooks: appDelegate.claudeHooks)
         AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        AlertsMenu(alerts: appDelegate.alerts)
         Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },
                                               set: { appDelegate.notch.setEnabled($0) }))
         NotchDisplayMenu(notch: appDelegate.notch)
@@ -68,6 +69,32 @@ private struct MenuContent: View {
             .disabled(!sessions.contains { $0.state.isFinished })
         Button("Quit Tether") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
+    }
+}
+
+/// Sounds, notifications and which agents may use them (M7 plan decision 10).
+private struct AlertsMenu: View {
+    let alerts: AlertController
+
+    var body: some View {
+        Menu("Alerts") {
+            Toggle("Play Sounds", isOn: Binding(get: { alerts.settings.playSounds },
+                                                set: { alerts.setPlaySounds($0) }))
+            Toggle("Show Notifications", isOn: Binding(get: { alerts.settings.showNotifications },
+                                                       set: { alerts.setShowNotifications($0) }))
+            if alerts.notificationsBlocked {
+                Text("macOS is blocking Tether's notifications")
+                Button("Open Notification Settings…") { alerts.openSystemSettings() }
+            }
+            Divider()
+            agentToggle("Claude Code", agent: "claude-code")
+            agentToggle("Antigravity", agent: "antigravity")
+        }
+    }
+
+    private func agentToggle(_ name: String, agent: String) -> some View {
+        Toggle(name, isOn: Binding(get: { !alerts.settings.mutedAgents.contains(agent) },
+                                   set: { alerts.setAlerts($0, forAgent: agent) }))
     }
 }
 

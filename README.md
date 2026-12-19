@@ -4,8 +4,9 @@ A macOS app that lives in the MacBook notch and tells you when an AI coding agen
 waiting for input, asking for permission, or finished. It supports Claude Code and Google Antigravity.
 
 > **Status: early development.** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
-> the top of a display without one) and in a menu bar item, and installs its own hooks. Sounds, jumping back to the
-> right terminal, and approving from the notch come in later milestones. See
+> the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
+> when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
+> Jumping back to the right terminal and approving from the notch come in later milestones. See
 > [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
 
 Requires macOS 26 or later. MIT licensed.

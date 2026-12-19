@@ -184,6 +184,15 @@ Why `idle` input is special: Claude's `idle_prompt` notification arrives about 6
 "waiting for your next prompt", which is what `finished` already says. Without the exception, a turn you
 marked as seen would come back as *needs input* a minute later.
 
+**Alert delivery** (M7). `SessionStore.apply` and `fireDueApprovalWaits` return an `AttentionAlert` for each row whose
+state they changed into `needsPermission`, `needsInput` or `finished`. Rows are compared after subagent roll-up, so
+repeated hooks for one wait alert once, and a subagent's question alerts as its root. Marking as seen, cleanup and turning
+the guess off never alert. `AlertPolicy` then decides between a sound, a notification, both or neither:
+- Neither if the agent's alerts are off, or if the user is **looking at the session**: the frontmost app's PID is in the
+  session's `host.process_chain` and there was input within the last 60 s. This works per app, not per tab or window. A
+  session with no known host always alerts.
+- At most one sound per 2 s across all sessions, unless the new alert is more urgent. Notifications aren't limited.
+
 **Cleanup** (`SessionStore.sweep`, run every 15 s):
 - PID known and dead (`kill(pid, 0)` fails with anything but `EPERM`) → removed.
 - PID known and alive → kept, however long it's been quiet.
