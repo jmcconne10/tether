@@ -13,8 +13,8 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M7 (Alerts) is complete** on branch `m7-alerts`; see the
-  Handoff in `.claude/plans/2026-12-19-m7-alerts.md`. Next is M8 (Jump back).
+  without approval. Status: **M8 (Jump back) is in progress** on branch `m8-jump-back`; see
+  `.claude/plans/2026-12-19-m8-jump-back.md`. M7 (Alerts) is complete and merged.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
