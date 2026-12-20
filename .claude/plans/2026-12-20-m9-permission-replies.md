@@ -118,7 +118,7 @@ Use sessions in `default` permission mode: `auto` rarely prompts.
 | 8 | A long, multi-line command: readable in full | Pass (2026-12-20, owner read it in the notch card and clicked Allow Once; `probe8.txt` has 30 lines ending `thirty`) |
 | 9 | Open the list by hovering and click at once where Allow appears: nothing is approved | Pass (2026-12-20, owner). All buttons were grey as the list opened (`probe9.txt`). With a 30-line command, repeated clicks on the grey Allow Once did nothing; after scrolling to the end it approved (`probe9b.txt`). |
 | 10 | The same from a Claude session in VS Code | Pass (2026-12-20, owner, VS Code Claude panel in "manual" mode): the notch showed the card, Allow Once wrote `probe10.txt`, and the panel's own prompt went away by itself. So the panel runs the hook alongside its prompt, like the terminal. |
-| 11 | "Approve from Notch" off: alert only, the normal prompt works | |
+| 11 | "Approve from Notch" off: alert only, the normal prompt works | Pass (2026-12-20, owner, from VS Code): the row said "needs permission" with no buttons; Yes in VS Code ran it (`probe11.txt`). |
 
 ## From the M8 handoff
 
@@ -165,6 +165,9 @@ None before starting. Step 1 can raise one (the hidden prompt).
 
 - Check 10 passes (2026-12-20): VS Code's Claude panel runs the hook alongside its own prompt; answering in the notch clears
   that prompt. Cleanup: the owner's VS Code run also left `probe9b.txt` and `probe10.txt` in the tether repo (untracked).
+
+- Check 11 passes (2026-12-20). **Step 6 is complete: all 11 manual checks pass.** Next: step 7 (doc touch-ups), then
+  `/milestone-wrap`.
 
 ## Resume here (written 2026-12-20, mid step 6)
 
