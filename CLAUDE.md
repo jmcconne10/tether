@@ -13,8 +13,8 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M7 (Alerts) is in progress** on branch `m7-alerts`; see
-  `.claude/plans/2026-12-19-m7-alerts.md`. M6 (Notch UI) is complete and merged into `main`.
+  without approval. Status: **M7 (Alerts) is complete** on branch `m7-alerts`; see the
+  Handoff in `.claude/plans/2026-12-19-m7-alerts.md`. Next is M8 (Jump back).
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -86,6 +86,11 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
   agent process outlives its conversations, so Antigravity sessions are removed after the idle timeout even while that
   process lives. A session still *working* after 10 minutes without events goes back to idle, because a cancel sends
   no hook. Subagent sessions roll up into their root (`parent_id`).
+- Alerts (M7): a sound (on by default) and a macOS notification (off by default) when a row's state changes into one
+  that needs the user. `AlertPolicy` decides, and stays quiet if the session's host app is frontmost with input in the
+  last 60 s (per app, not per tab). Notification text is project, agent and state only, never prompts, commands or
+  agent messages. `UNUserNotificationCenter.add` succeeds even when macOS blocks notifications, so check
+  `notificationSettings()`. Rules: `docs/protocol.md` §3.
 
 ### 5. Agent facts (verified Dec 2026, re-verify when upgrading)
 **Claude Code** (hooks live in `~/.claude/settings.json`; respect `CLAUDE_CONFIG_DIR`):
