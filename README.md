@@ -6,7 +6,7 @@ waiting for input, asking for permission, or finished. It supports Claude Code a
 > **Status: early development.** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
 > when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
-> Clicking a session takes you to it. Approving from the notch comes in a later milestone. See
+> Clicking a session takes you to it. You can approve or deny Claude Code's permission requests from the notch. See
 > [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
 
 Requires macOS 26 or later. MIT licensed.
@@ -53,6 +53,19 @@ the next launch updates the hooks to the new location.
 ```sh
 echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
 ```
+
+## Approving from the notch
+
+When Claude Code asks for permission, open the notch to see the whole request with **Allow Once**, **Always** and **Deny**.
+Claude's own prompt stays in the terminal, and whichever you answer first counts.
+
+- **Always** appears only when Claude suggests a specific rule. The card shows the rule and where Claude Code saves it.
+- **Deny** tells Claude you said no; it may try another way.
+- For a long request, scroll to the end to enable Allow. Buttons also ignore clicks for the first half second.
+- Questions and plan approvals have no buttons: click the row to go there. Antigravity has no way to answer for you yet.
+- If you said yes in the terminal, the buttons go away when the tool finishes. Until then they do nothing.
+
+Turn this off with **Approve from Notch** in the menu. If Tether quits, Claude's own prompt still works.
 
 ## Jumping to a session
 

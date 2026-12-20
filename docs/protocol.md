@@ -71,6 +71,10 @@ protocol, after M10. The app currently drops `tether`-format envelopes.)*
 }
 ```
 
+**End of message.** A message ends when the sender closes, or at a NUL byte (`0x00`, which JSON never contains raw). The NUL
+means the hook is waiting for an answer on the same connection (`tether-hook … --wait`, §3). The app closes the
+connection at once if it won't answer.
+
 **Bare payloads.** A message that isn't an envelope (no `v` and `agent` keys) is treated as a native
 `claude-code` payload with no `host`. That keeps the hand test `echo '{"hook_event_name":"Stop",…}' | nc -U …`
 working. Sessions from bare payloads have no known PID, so only the idle timeout cleans them up.
@@ -147,13 +151,17 @@ so the agent's PID is the **first entry whose `name` isn't a shell** (`sh`, `bas
     "request": {
       "type": "object",
       "description": "Present when the hook is waiting for a decision.",
-      "required": ["id", "options"],
+      "required": ["id", "options", "detail"],
       "properties": {
         "id": { "type": "string" },
         "options": { "type": "array", "items": { "enum": ["allow", "allow_always", "deny"] } },
-        "expires_at": { "type": "string", "format": "date-time" }
+        "expires_at": { "type": "string", "format": "date-time" },
+        "detail": { "type": "string", "description": "The whole request as text, with invisible characters escaped." },
+        "always_rules": { "type": "array", "items": { "type": "string" }, "description": "The rules allow_always saves, e.g. Bash(npm test)." },
+        "always_scope": { "type": "string", "description": "Where they're saved, in words, e.g. this project." }
       }
     },
+    "tool_input": { "type": "object", "description": "The tool's input, on permission requests and finished tools. Tells which open request a finished tool belongs to. Never logged." },
     "host": { "$ref": "envelope-v1.json#/properties/host" },
     "raw": { "type": "object", "description": "Original payload, kept for debugging; never logged above debug level." }
   }
@@ -162,9 +170,19 @@ so the agent's PID is the **first entry whose `name` isn't a shell** (`sh`, `bas
 
 ## 3. Decision (app → helper), and session state
 
-Inside the app, a decision is `{ "v": 1, "request_id": "…", "decision": "allow" | "allow_always" | "deny" | "defer", "message": "…" }`.
-The adapter renders it into the agent's own output format before the app writes it to the socket. `defer`
-(or a timeout) means "write nothing", so the agent shows its native prompt.
+A decision is `allow`, `allow_always` or `deny`. The adapter renders it into the agent's own output format, and the app writes
+that to the connection the request came in on and closes it. Closing without writing means "no decision", so the agent's
+native prompt decides. The connection is the request's identity: nothing is matched by tool or session.
+
+**Life of a request** (M9). While one is open, its session needs permission, whatever other tools report. It ends when:
+- the user answers in Tether (the session is then *working* at once);
+- its hook goes away (Esc in the terminal, or Claude's own timeout);
+- a `tool.finished` with the same tool name and `tool_input` arrives: the user said yes in the terminal, which leaves the
+  hook running. Until the tool ends the buttons can stay, and pressing one does nothing;
+- the turn ends without `background_work`, a new turn starts, or the session goes away;
+- 570 s pass, or the user turns off "Approve from Notch" or the notch. The session keeps needing permission.
+
+Timeouts, shortest first: 2 s for the app to pick a request up, 570 s in the app, 590 s in the helper, 600 s in the hook entry.
 
 Session states and transitions (derived in `SessionStore`):
 
@@ -220,7 +238,7 @@ root as seen marks its subagents too.
 | `UserPromptSubmit` | `turn.started` |
 | `PreToolUse` / `PostToolUse` / `PostToolUseFailure` | `tool.started` / `tool.finished` (with `tool.error`) |
 | `PreToolUse` / `PermissionRequest` with `tool_name: AskUserQuestion` | `attention.input` (reason `question`) |
-| `PermissionRequest` | `attention.permission`. From M9, interactive sessions also get a `request` (blocking; reply rendered as `hookSpecificOutput.decision`) |
+| `PermissionRequest` | `attention.permission`, with a `request` (reply rendered as `hookSpecificOutput.decision`) unless the tool is `ExitPlanMode` or the input is longer than 20,000 characters |
 | `Notification` `permission_prompt` | `attention.permission` (same state as `PermissionRequest`, so no "pending" tracking is needed) |
 | `Notification` `idle_prompt` / `agent_needs_input` / `elicitation_dialog` | `attention.input` |
 | `Stop` | `turn.finished` (`background_work` if `background_tasks` has anything but `shell` tasks) |
@@ -233,6 +251,10 @@ root as seen marks its subagents too.
 **Every Claude event:** `session.interactive` is `false` when the agent process (`host.process_chain`'s first
 non-shell entry) has the `-p` or `--print` flag, and is otherwise left out (default `true`). `SessionStore` drops
 non-interactive events, so headless runs never show a session or alert (CLAUDE.md decision 2).
+
+**`allow_always`** is offered only for `permission_suggestions` entries of type `addRules` with behavior `allow`, and returns
+exactly those entries in `updatedPermissions` ([ADR 0006](adr/0006-what-tether-may-approve.md)). `deny` sends a message and
+doesn't interrupt the turn.
 
 Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
 - Subagent events are ignored because Claude Code sends an internal `SubagentStop` (empty `agent_type`, no

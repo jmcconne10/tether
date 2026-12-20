@@ -112,7 +112,7 @@ Use sessions in `default` permission mode: `auto` rarely prompts.
 | 2 | Deny: the tool doesn't run, Claude says it was denied | |
 | 3 | Always: the rule on the button is saved, and the same request doesn't ask again | |
 | 4 | Ignore the notch, answer in the terminal: works, and the buttons disappear | |
-| 5 | Quit Tether with a request open: the terminal prompt works, no error | |
+| 5 | Quit Tether with a request open: the terminal prompt works, no error | Pass (2026-12-20, scripted real session: the helper left within 0.2 s of the quit, then "Yes" in the terminal ran the tool) |
 | 6 | Two sessions asking at once: each answer reaches the right one | |
 | 7 | A question and a plan approval: no buttons, the row still alerts and jumps | |
 | 8 | A long, multi-line command: readable in full | |
@@ -146,3 +146,9 @@ None before starting. Step 1 can raise one (the hidden prompt).
   - Decision 1: the helper ends its message with a NUL byte instead of closing its sending side. The app can then see the
     connection close. A message ended by EOF (older hooks, `nc`) can't be answered.
   - Decision 3: the app gives up at 570 s, checked by the existing 15 s cleanup, so it needs no extra timer.
+- Steps 2 to 5 written test-first: 257 logic tests pass, the app builds. Added to decision 6: Allow and Always stay disabled
+  until the whole request has been on screen. The notch window is 480 pt tall (was 300) and its list scrolls.
+- Checked with the real app and scripted Claude sessions: the launch repair changed only the `PermissionRequest` entry
+  (`--wait`, 600 s); "Yes" in the terminal released the helper as the tool finished; quitting Tether released it at once.
+- Docs written: protocol §1 to §4, research §3.4, ADR 0006, README.
+- **Next:** manual checks (step 6). No button has been clicked yet.
