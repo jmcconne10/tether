@@ -318,6 +318,7 @@ Details:
 - A macOS Focus holds back Tether's banners but not its sounds: with Do Not Disturb on, macOS logged "muted by DND
   suppression" for the notification while the `NSSound` still played.
 - After a refusal, `requestAuthorization` fails at once and macOS doesn't prompt again, so only System Settings helps.
+  `x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=<bundle id>` opens it at notifications.
 
 ### 3.7 Project structure, dependencies, macOS version, sandboxing
 
