@@ -40,6 +40,14 @@ final class JumpController {
             let outcome = await TerminalScripting.select(tty: tty)
             Self.log.debug("terminal tab: \(String(describing: outcome), privacy: .public)")
             if outcome != .failed { terminalDenied = outcome == .denied }
+            await activate(pid: plan.appPID)
+            // Again, now that Terminal is in front: activating it prefers a window in the current Space over a selected one
+            // that's full screen in its own (seen 2026-12-19). Selecting first as well avoids flashing the wrong window.
+            if outcome == .done("found") {
+                await waitUntilActive(pid: plan.appPID)
+                _ = await TerminalScripting.select(tty: tty)
+            }
+            return
         case .projectFolder(let path):
             // A deleted folder would make the editor show an error, so just bring the app forward.
             if FileManager.default.fileExists(atPath: path), await open(folder: path, pid: plan.appPID) { return }
@@ -71,6 +79,14 @@ final class JumpController {
             Self.log.debug("activated the app")
         } catch {
             Self.log.debug("app not activated: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// macOS reports the app as opened slightly before it's actually in front. Gives up after a second.
+    private func waitUntilActive(pid: Int32) async {
+        for _ in 0..<20 {
+            guard let app = Self.userApp(pid: pid), !app.isActive else { return }
+            try? await Task.sleep(for: .milliseconds(50))
         }
     }
 

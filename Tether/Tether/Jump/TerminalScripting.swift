@@ -9,26 +9,45 @@ enum TerminalScripting {
     enum Outcome: Sendable, Equatable { case done(String), denied, failed }
 
     /// Selects the tab and brings its window to the front of Terminal. Asks for permission the first time.
-    /// `try` skips windows without tabs (e.g. Terminal's settings).
+    ///
+    /// Windows are handled by id, never as a loop variable: that means "the 2nd window", and selecting a tab or raising a
+    /// window reorders them, so the next line would hit a different window (seen 2026-12-19). The window is looked up
+    /// again after selecting the tab, in case that changed its id too. `try` skips windows without tabs.
     private static let selectScript = """
-        on run argv
+        on windowID(wanted, onlySelected)
             tell application id "com.apple.Terminal"
-                repeat with w in windows
+                repeat with wid in (get id of every window)
                     try
-                        repeat with t in tabs of w
-                            if tty of t is (item 1 of argv) then
-                                set selected of t to true
-                                if miniaturized of w then set miniaturized of w to false
-                                set index of w to 1
-                                return "found"
-                            end if
-                        end repeat
+                        if onlySelected then
+                            if tty of selected tab of window id wid is wanted then return contents of wid
+                        else
+                            if (tty of every tab of window id wid) contains wanted then return contents of wid
+                        end if
                     on error number n
                         if n is -1743 then error number n
                     end try
                 end repeat
             end tell
-            return "missing"
+            return missing value
+        end windowID
+
+        on run argv
+            set wanted to item 1 of argv
+            set wid to windowID(wanted, true)
+            if wid is missing value then
+                set wid to windowID(wanted, false)
+                if wid is missing value then return "missing"
+                tell application id "com.apple.Terminal"
+                    set selected of (first tab of window id wid whose tty is wanted) to true
+                end tell
+                set wid to windowID(wanted, true)
+                if wid is missing value then return "missing"
+            end if
+            tell application id "com.apple.Terminal"
+                if miniaturized of window id wid then set miniaturized of window id wid to false
+                if not (frontmost of window id wid) then set frontmost of window id wid to true
+            end tell
+            return "found"
         end run
         """
 
