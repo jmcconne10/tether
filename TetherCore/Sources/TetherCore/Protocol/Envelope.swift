@@ -30,11 +30,15 @@ public struct HostInfo: Sendable, Equatable, Codable {
     public var processChain: [ProcessChainEntry]?
     /// The controlling terminal of the hook's process chain, e.g. "/dev/ttys004". For jump-back (M8).
     public var tty: String?
+    /// The hook's allow-listed environment variables (`HookHelper.allowedEnvironment`).
+    public var env: [String: String]?
 
-    public init(hookPID: Int32? = nil, processChain: [ProcessChainEntry]? = nil, tty: String? = nil) {
+    public init(hookPID: Int32? = nil, processChain: [ProcessChainEntry]? = nil, tty: String? = nil,
+                env: [String: String]? = nil) {
         self.hookPID = hookPID
         self.processChain = processChain
         self.tty = tty
+        self.env = env
     }
 
     /// The agent's own PID: the first ancestor that isn't a shell, because agents run hooks through
@@ -50,7 +54,7 @@ public struct HostInfo: Sendable, Equatable, Codable {
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
 
     private enum CodingKeys: String, CodingKey {
-        case tty
+        case tty, env
         case hookPID = "hook_pid"
         case processChain = "process_chain"
     }

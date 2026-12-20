@@ -32,7 +32,7 @@ private struct StatusIcon: View {
     }
 }
 
-/// The menu: one row per session, most urgent first. Clicking a row marks it as seen.
+/// The menu: one row per session, most urgent first. Clicking a row jumps to it and marks it as seen.
 private struct MenuContent: View {
     let appDelegate: AppDelegate
     private var store: SessionStore { appDelegate.store }
@@ -44,7 +44,7 @@ private struct MenuContent: View {
         }
         ForEach(sessions, id: \.key) { session in
             Button {
-                store.markSeen(session.key)
+                appDelegate.jumper.jump(to: session.key)
             } label: {
                 Image(systemName: session.state.symbolName)
                 Text("\(session.projectName) — \(session.title) · \(session.agentLabel) · \(session.age(at: .now))")
@@ -62,6 +62,10 @@ private struct MenuContent: View {
         if appDelegate.alerts.notificationsBlocked {
             Text("macOS is blocking Tether's notifications")
             Button("Open Notification Settings…") { appDelegate.alerts.openSystemSettings() }
+        }
+        if appDelegate.jumper.terminalDenied {
+            Text("macOS won't let Tether select Terminal tabs")
+            Button("Open Automation Settings…") { appDelegate.jumper.openSystemSettings() }
         }
         Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },
                                               set: { appDelegate.notch.setEnabled($0) }))

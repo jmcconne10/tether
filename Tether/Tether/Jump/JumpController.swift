@@ -1,0 +1,97 @@
+import AppKit
+import Observation
+import os
+import TetherCore
+
+/// Takes the user to a session: the right Terminal tab or editor window if possible, otherwise its app. Where to go is
+/// decided by JumpPlanner (TetherCore, unit tested); this carries it out.
+@MainActor
+@Observable
+final class JumpController {
+    /// macOS refused Tether control of Terminal, so the menu can say why the tab wasn't selected.
+    private(set) var terminalDenied = false
+
+    @ObservationIgnored private let store: SessionStore
+
+    private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "jump")
+
+    init(store: SessionStore) {
+        self.store = store
+    }
+
+    /// Marks the session as seen and brings it forward.
+    func jump(to key: SessionKey) {
+        let session = store.sortedSessions.first { $0.key == key }
+        store.markSeen(key)
+        guard let session, let plan = JumpPlanner.plan(
+            for: session,
+            bundleIDOfApp: { Self.userApp(pid: $0)?.bundleIdentifier },
+            isRepositoryRoot: { FileManager.default.fileExists(atPath: $0 + "/.git") })
+        else {
+            Self.log.debug("no app to jump to")
+            return
+        }
+        Task { await carryOut(plan) }
+    }
+
+    private func carryOut(_ plan: JumpPlan) async {
+        switch plan.refinement {
+        case .terminalTab(let tty):
+            let outcome = await TerminalScripting.select(tty: tty)
+            Self.log.debug("terminal tab: \(String(describing: outcome), privacy: .public)")
+            if outcome != .failed { terminalDenied = outcome == .denied }
+        case .projectFolder(let path):
+            // A deleted folder would make the editor show an error, so just bring the app forward.
+            if FileManager.default.fileExists(atPath: path), await open(folder: path, pid: plan.appPID) { return }
+        case nil: break
+        }
+        await activate(pid: plan.appPID)
+    }
+
+    private func open(folder: String, pid: Int32) async -> Bool {
+        // Looked up again at the last moment, because opening would launch an app that has quit.
+        guard let url = Self.userApp(pid: pid)?.bundleURL else { return false }
+        do {
+            _ = try await NSWorkspace.shared.open([URL(filePath: folder, directoryHint: .isDirectory)],
+                                                  withApplicationAt: url, configuration: .init())
+            Self.log.debug("opened the project folder")
+            return true
+        } catch {
+            Self.log.debug("folder not opened: \(error.localizedDescription, privacy: .private)")
+            return false
+        }
+    }
+
+    /// Through NSWorkspace, not `NSRunningApplication.activate()`: macOS may refuse that from an app that isn't active
+    /// itself, and the notch panel never is. It also brings back a window if all are minimized, like a Dock click.
+    private func activate(pid: Int32) async {
+        guard let url = Self.userApp(pid: pid)?.bundleURL else { return }
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            Self.log.debug("activated the app")
+        } catch {
+            Self.log.debug("app not activated: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The running app with this PID, if it's one with a Dock icon (not a helper or background agent).
+    private static func userApp(pid: Int32) -> NSRunningApplication? {
+        guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              app.activationPolicy == .regular else { return nil }
+        return app
+    }
+
+    // MARK: Permission
+
+    /// Notices when the user allows it in System Settings, which macOS doesn't report. Only checks while the note shows.
+    func refreshPermission() async {
+        guard terminalDenied, await TerminalScripting.permission() == noErr else { return }
+        terminalDenied = false
+    }
+
+    func openSystemSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+}

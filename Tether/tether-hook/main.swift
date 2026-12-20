@@ -17,5 +17,6 @@ HookHelper.run(
     parentPID: getppid(),
     now: Date(),
     inspector: DarwinProcessInspector(),
-    sender: UnixSocketSender())
+    sender: UnixSocketSender(),
+    environment: ProcessInfo.processInfo.environment)
 exit(0)

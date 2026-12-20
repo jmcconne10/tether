@@ -56,9 +56,13 @@ public struct Session: Sendable, Equatable {
     public private(set) var product: String?
     /// The agent's PID, for the liveness check. nil when unknown (e.g. bare payloads).
     public private(set) var agentPID: Int32?
-    /// The processes the agent runs under, up to its terminal or editor app, for "is the user looking at it?".
-    /// Empty when unknown.
-    public private(set) var hostPIDs: Set<Int32> = []
+    /// The processes the agent runs under, nearest first, up to its terminal or editor app. For "is the user looking at
+    /// it?" and for jumping to it. Empty when unknown.
+    public private(set) var hostChain: [Int32] = []
+    /// The terminal the agent runs in, e.g. "/dev/ttys004". nil when unknown or not in a terminal.
+    public private(set) var tty: String?
+    /// The project's root folders, when the agent reports them. Unlike `cwd`, they don't follow the agent around.
+    public private(set) var workspacePaths: [String]?
     public private(set) var lastEventAt: Date
     /// When `state` last changed; the menu shows the session's age from this.
     public private(set) var stateChangedAt: Date
@@ -91,7 +95,11 @@ public struct Session: Sendable, Equatable {
         next.parentID = event.session.parentID ?? parentID
         next.product = event.product ?? product
         next.agentPID = event.host?.agentPID ?? agentPID
-        if let chain = event.host?.processChain { next.hostPIDs = Set(chain.map(\.pid)) }
+        if let chain = event.host?.processChain {
+            next.hostChain = chain.map(\.pid)
+            next.tty = event.host?.tty  // with the chain: a resumed session can move out of a terminal
+        }
+        next.workspacePaths = event.session.workspacePaths ?? workspacePaths
         next.lastEventAt = event.time
         switch event.kind {
         case .sessionStarted, .turnInterrupted:

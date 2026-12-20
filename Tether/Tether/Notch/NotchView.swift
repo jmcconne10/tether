@@ -20,6 +20,7 @@ struct NotchView: View {
     /// Tells the controller which part of the window is visible, for click-through and hover (decision 7).
     let onVisibleSizeChange: (CGSize) -> Void
     let onToggle: () -> Void
+    let onSelect: (SessionKey) -> Void
 
     var body: some View {
         let rows = store.sortedSessions
@@ -29,7 +30,7 @@ struct NotchView: View {
             NotchShape(radius: model.expanded ? 18 : layout.notchSize.height / 3)
                 .fill(.black)
             if model.expanded {
-                ExpandedList(rows: rows, store: store, topInset: layout.notchSize.height)
+                ExpandedList(rows: rows, onSelect: onSelect, topInset: layout.notchSize.height)
                     .transition(.opacity.animation(.easeOut(duration: 0.15).delay(0.1)))
             } else {
                 CollapsedWings(summary: summary, notchSize: layout.notchSize)
@@ -121,7 +122,7 @@ private struct CollapsedWings: View {
 
 private struct ExpandedList: View {
     let rows: [Session]
-    let store: SessionStore
+    let onSelect: (SessionKey) -> Void
     let topInset: CGFloat
 
     var body: some View {
@@ -134,7 +135,7 @@ private struct ExpandedList: View {
                         .frame(height: NotchView.rowHeight)
                 }
                 ForEach(rows, id: \.key) { session in
-                    SessionRow(session: session, now: context.date) { store.markSeen(session.key) }
+                    SessionRow(session: session, now: context.date) { onSelect(session.key) }
                 }
             }
             .padding(.horizontal, 12)
@@ -144,7 +145,7 @@ private struct ExpandedList: View {
     }
 }
 
-/// One session. Clicking it marks it as seen (jumping to the terminal comes in M8). Opening the list doesn't count
+/// One session. Clicking it jumps to it and marks it as seen. Opening the list doesn't count
 /// as seeing anything (open question 1, decided 2026-12-18).
 private struct SessionRow: View {
     let session: Session

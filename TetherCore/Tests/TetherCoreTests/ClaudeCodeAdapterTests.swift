@@ -167,4 +167,11 @@ import Testing
         let event = try normalize("UserPromptSubmit", host: HostInfo(hookPID: 300, processChain: chain))
         #expect(event?.session.interactive == expected)
     }
+
+    @Test("The project folder from the hook's environment becomes the workspace path")
+    func projectFolder() throws {
+        let event = try normalize("Stop", host: HostInfo(env: ["CLAUDE_PROJECT_DIR": "/w/demo"]))
+        #expect(event?.session.workspacePaths == ["/w/demo"])
+        #expect(try normalize("Stop")?.session.workspacePaths == nil)
+    }
 }

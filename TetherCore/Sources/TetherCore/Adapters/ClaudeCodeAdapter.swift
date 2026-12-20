@@ -73,6 +73,7 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             session: .init(id: sessionID,
                            subagentID: fields["agent_id"]?.stringValue,
                            cwd: fields["cwd"]?.stringValue,
+                           workspacePaths: envelope.host?.env?["CLAUDE_PROJECT_DIR"].map { [$0] },
                            transcriptPath: fields["transcript_path"]?.stringValue,
                            interactive: Self.isHeadless(envelope.host) ? false : nil),
             kind: kind,

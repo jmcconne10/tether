@@ -24,6 +24,7 @@ final class NotchController {
     /// which looks like a fresh hover; without this the list reopens right after closing (owner's check, 2026-12-18).
     @ObservationIgnored private var ignoreHoverUntilExit = false
     @ObservationIgnored private let store: SessionStore
+    @ObservationIgnored private let jumper: JumpController
     @ObservationIgnored private let model = NotchViewModel()
 
     /// The window is fixed and large enough for the expanded list; only the shape inside it changes.
@@ -37,8 +38,9 @@ final class NotchController {
     /// Wait this long after the pointer leaves before closing, so a brief slip outside doesn't.
     private static let collapseDelay: Duration = .milliseconds(500)
 
-    init(store: SessionStore) {
+    init(store: SessionStore, jumper: JumpController) {
         self.store = store
+        self.jumper = jumper
         UserDefaults.standard.register(defaults: [Self.enabledKey: true])
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         preference = UserDefaults.standard.data(forKey: Self.preferenceKey)
@@ -100,7 +102,8 @@ final class NotchController {
                 container?.activeRect = NSRect(x: (size.width - visible.width) / 2, y: size.height - visible.height,
                                                width: visible.width, height: visible.height)
             },
-            onToggle: { [weak self] in self?.toggle() })
+            onToggle: { [weak self] in self?.toggle() },
+            onSelect: { [weak self] in self?.select($0) })
         let hosting = NSHostingView(rootView: view)
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
@@ -119,6 +122,12 @@ final class NotchController {
         hoverTask?.cancel()
         model.expanded.toggle()
         ignoreHoverUntilExit = !model.expanded
+    }
+
+    /// A row was clicked: go there, and close the list so it doesn't cover what the user came to see.
+    private func select(_ key: SessionKey) {
+        if model.expanded { toggle() }
+        jumper.jump(to: key)
     }
 
     private func pointerEntered() {

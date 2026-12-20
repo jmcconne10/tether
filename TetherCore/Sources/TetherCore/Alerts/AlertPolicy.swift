@@ -19,11 +19,14 @@ public struct AlertContext: Sendable, Equatable {
     public var frontmostPID: Int32?
     public var secondsSinceInput: TimeInterval
     public var now: Date
+    /// The TTY of the selected tab, when the frontmost app is a terminal Tether is allowed to ask. nil when unknown.
+    public var selectedTTY: String?
 
-    public init(frontmostPID: Int32?, secondsSinceInput: TimeInterval, now: Date) {
+    public init(frontmostPID: Int32?, secondsSinceInput: TimeInterval, now: Date, selectedTTY: String? = nil) {
         self.frontmostPID = frontmostPID
         self.secondsSinceInput = secondsSinceInput
         self.now = now
+        self.selectedTTY = selectedTTY
     }
 }
 
@@ -64,10 +67,12 @@ public struct AlertPolicy: Sendable {
         return urgency > lastSound.urgency
     }
 
-    /// The session's app is in front and the user is there. It can't tell tabs or windows of one app apart (plan open
-    /// question 1), and an unknown host counts as not looking, so the alert is heard rather than lost.
+    /// The session's app is in front and the user is there. Where the selected tab is known (Terminal, M8 decision 7)
+    /// it must be the session's too; otherwise tabs and windows can't be told apart, so stay quiet. An unknown host counts as not looking, so the alert is heard rather than lost.
     private static func isLooking(at session: Session, _ context: AlertContext) -> Bool {
         guard let frontmost = context.frontmostPID, context.secondsSinceInput < awayAfter else { return false }
-        return session.hostPIDs.contains(frontmost)
+        guard session.hostChain.contains(frontmost) else { return false }
+        guard let selected = context.selectedTTY, let tty = session.tty else { return true }
+        return selected == tty
     }
 }

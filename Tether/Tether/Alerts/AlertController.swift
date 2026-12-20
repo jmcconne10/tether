@@ -15,6 +15,7 @@ final class AlertController {
     @ObservationIgnored private var policy = AlertPolicy()
     @ObservationIgnored private let banners = BannerCenter()
     @ObservationIgnored private let store: SessionStore
+    @ObservationIgnored private let jumper: JumpController
     /// What each session's notification says, to notice when it's out of date.
     @ObservationIgnored private var shown: [SessionKey: SessionState] = [:]
     /// The last permission logged, so the regular check only logs changes.
@@ -26,8 +27,9 @@ final class AlertController {
     private static let mutedAgentsKey = "mutedAgents"
     private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "alerts")
 
-    init(store: SessionStore) {
+    init(store: SessionStore, jumper: JumpController) {
         self.store = store
+        self.jumper = jumper
         let defaults = UserDefaults.standard
         defaults.register(defaults: [Self.soundsKey: true, Self.notificationsKey: false])
         settings = AlertSettings(playSounds: defaults.bool(forKey: Self.soundsKey),
@@ -37,8 +39,9 @@ final class AlertController {
 
     func start() {
         banners.onClick = { [weak self] id in
-            guard let self, let key = shown.keys.first(where: { $0.description == id }) else { return }
-            store.markSeen(key)
+            // Not from `shown`: the session may have moved on since the notification appeared, and a click still means "go".
+            guard let self, let key = store.sessions.keys.first(where: { $0.description == id }) else { return }
+            jumper.jump(to: key)
         }
         banners.start()
         banners.removeAll()  // Sessions aren't kept across launches, so any left over are stale.
@@ -51,17 +54,36 @@ final class AlertController {
 
     func deliver(_ alerts: [AttentionAlert]) {
         for alert in alerts {
-            let context = AlertContext(frontmostPID: UserPresence.frontmostPID,
-                                       secondsSinceInput: UserPresence.secondsSinceInput, now: .now)
-            let decision = policy.decide(alert, settings: settings, context: context)
-            let session = alert.session
-            Self.log.debug("""
-                \(session.key.agent, privacy: .public) urgency \(session.state.urgency) \
-                guess \(session.attentionIsInferred): sound \(decision.sound), notification \(decision.notification)
-                """)
-            if decision.sound { Self.play(for: session) }
-            if decision.notification { show(session) }
+            // Only a session in the frontmost Terminal needs the slower question of which tab is selected.
+            let front = NSWorkspace.shared.frontmostApplication
+            if let front, front.bundleIdentifier == JumpPlanner.terminalBundleID,
+               alert.session.hostChain.contains(front.processIdentifier) {
+                Task {
+                    let tty = await TerminalScripting.selectedTTY()
+                    // The user may have answered while Terminal was being asked.
+                    guard store.sortedSessions.contains(where: {
+                        $0.key == alert.session.key && $0.state == alert.session.state
+                    }) else { return }
+                    deliver(alert, selectedTTY: tty)
+                }
+            } else {
+                deliver(alert, selectedTTY: nil)
+            }
         }
+    }
+
+    private func deliver(_ alert: AttentionAlert, selectedTTY: String?) {
+        let context = AlertContext(frontmostPID: UserPresence.frontmostPID,
+                                   secondsSinceInput: UserPresence.secondsSinceInput, now: .now,
+                                   selectedTTY: selectedTTY)
+        let decision = policy.decide(alert, settings: settings, context: context)
+        let session = alert.session
+        Self.log.debug("""
+            \(session.key.agent, privacy: .public) urgency \(session.state.urgency) \
+            guess \(session.attentionIsInferred): sound \(decision.sound), notification \(decision.notification)
+            """)
+        if decision.sound { Self.play(for: session) }
+        if decision.notification { show(session) }
     }
 
     // MARK: Settings

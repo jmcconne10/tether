@@ -70,4 +70,22 @@ import Testing
         _ = policy.decide(alert(.attentionPermission), settings: everything, context: context(frontmost: 100))
         #expect(policy.decide(alert(), settings: everything, context: context(after: 1)).sound)
     }
+
+    @Test("With the terminal in front, a different selected tab means not looking; an unknown tab stays quiet", arguments: [
+        ("/dev/ttys004", "/dev/ttys004", false),
+        ("/dev/ttys009", "/dev/ttys004", true),
+        (nil, "/dev/ttys004", false),            // Automation not allowed, or not a terminal Tether can ask
+        ("/dev/ttys009", nil, false),            // the session's own tab is unknown
+    ] as [(String?, String?, Bool)])
+    func selectedTab(selected: String?, sessionTTY: String?, delivered: Bool) {
+        var alert = alert()
+        var event = makeEvent(.turnFinished)
+        event.host = HostInfo(processChain: [.init(pid: 200, name: "claude"), .init(pid: 100, name: "Terminal")],
+                              tty: sessionTTY)
+        alert.session = Session(first: event)
+        var context = context(frontmost: 100)
+        context.selectedTTY = selected
+        var policy = AlertPolicy()
+        #expect(policy.decide(alert, settings: everything, context: context).sound == delivered)
+    }
 }

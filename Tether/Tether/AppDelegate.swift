@@ -10,8 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let claudeHooks = AgentHooks(displayName: "Claude Code")
     let antigravityHooks = AgentHooks(displayName: "Antigravity")
     private let notice = InstallNoticeController()
-    private(set) lazy var notch = NotchController(store: store)
-    private(set) lazy var alerts = AlertController(store: store)
+    private(set) lazy var jumper = JumpController(store: store)
+    private(set) lazy var notch = NotchController(store: store, jumper: jumper)
+    private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
@@ -84,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: Self.sweepInterval)
                 store.sweep()
                 await self?.alerts.refreshPermission()
+                await self?.jumper.refreshPermission()
             }
         }
     }

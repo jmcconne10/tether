@@ -159,4 +159,18 @@ import Testing
                        parentPID: 800, now: Self.receivedAt, inspector: FakeProcesses(Self.processes), sender: sender)
         #expect(sender.sent.withLock { $0.isEmpty })
     }
+
+    @Test("Only allow-listed environment variables are sent")
+    func environmentAllowList() throws {
+        let environment = ["CLAUDE_PROJECT_DIR": "/w/demo", "ANTHROPIC_API_KEY": "secret", "PATH": "/bin"]
+        #expect(HookHelper.allowedEnvironment(environment) == ["CLAUDE_PROJECT_DIR": "/w/demo"])
+        #expect(HookHelper.allowedEnvironment(["PATH": "/bin", "CLAUDE_PROJECT_DIR": ""]) == nil)
+
+        var host = Self.host
+        host.env = HookHelper.allowedEnvironment(environment)
+        let data = try #require(HookHelper.envelope(agent: "claude-code", payload: Data("{}".utf8), host: host,
+                                                    receivedAt: Self.receivedAt))
+        #expect(try Envelope.decode(data).host?.env == ["CLAUDE_PROJECT_DIR": "/w/demo"])
+        #expect(!String(decoding: data, as: UTF8.self).contains("secret"))
+    }
 }

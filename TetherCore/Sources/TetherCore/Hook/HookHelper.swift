@@ -15,7 +15,8 @@ public enum HookHelper {
     /// With `--record` the envelope goes to a file under `recordingsRoot` instead of the socket (PayloadRecorder).
     public static func run(arguments: [String], stdin: Data, socketPath: String, hookPID: Int32, parentPID: Int32,
                            now: Date, inspector: some ProcessInspector, sender: some EnvelopeSender,
-                           recordingsRoot: String = SupportPaths.recordingsFolder()) {
+                           recordingsRoot: String = SupportPaths.recordingsFolder(),
+                           environment: [String: String] = [:]) {
         guard arguments.count > 1 else { return }
         let record = arguments.dropFirst(2).contains("--record")
         // No socket means the app isn't running: stop before doing any work, so the agent isn't slowed down.
@@ -33,7 +34,8 @@ public enum HookHelper {
             pid = process.parentPID
         }
 
-        let host = HostInfo(hookPID: hookPID, processChain: chain, tty: tty)
+        let host = HostInfo(hookPID: hookPID, processChain: chain, tty: tty,
+                            env: allowedEnvironment(environment))
         // `--event <name>`: some agents' payloads don't name the event (Antigravity before 2.38), so the hook command
         // does. Passed through uninterpreted (docs/protocol.md §1).
         let options = Array(arguments.dropFirst(2))
@@ -84,6 +86,13 @@ public enum HookHelper {
             if result.count == 32 { break }
         }
         return result
+    }
+
+    /// The only environment variables that ever leave the helper. The rest can hold secrets.
+    /// `CLAUDE_PROJECT_DIR` is the folder Claude Code was launched in, for jumping to the right editor window (M8).
+    static func allowedEnvironment(_ environment: [String: String]) -> [String: String]? {
+        let allowed = environment.filter { $0.key == "CLAUDE_PROJECT_DIR" && !$0.value.isEmpty }
+        return allowed.isEmpty ? nil : allowed
     }
 
     /// Same rule as the envelope schema's `agent` pattern: `^[a-z0-9-]+$`.
