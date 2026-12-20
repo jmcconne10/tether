@@ -292,6 +292,18 @@ Details:
   - For VS Code–based editors, open the workspace folder with the editor's CLI.
   - For tmux, use `tmux select-window/select-pane`.
 
+**Observed in M8** (2026-12-19, macOS 26):
+- Opening a project's root folder in a running VS Code or Antigravity IDE (`NSWorkspace.open(_:withApplicationAt:)`) focuses
+  the window that has it, and opens no new one.
+- `CLAUDE_PROJECT_DIR` reaches Claude Code's hooks, but it's the folder Claude was launched in, not the repository root or
+  the editor window's folder.
+- Activating Terminal prefers a window in the current Space over one the script has just raised in a full-screen Space.
+  Selecting the window again once Terminal is in front makes macOS switch Spaces.
+- In AppleScript, `repeat with w in windows` makes `w` mean "the nth window". Raising a window reorders them, so the next
+  line acts on a different window. Use `window id`.
+- `osascript` started by Tether uses Tether's own Automation permission. Refusal is error -1743.
+  `AEDeterminePermissionToAutomateTarget` with `askUserIfNeeded` false checks it without a prompt.
+
 ### 3.6 macOS notifications and sounds
 
 - Neither uses the system notification center (`UNUserNotificationCenter` banners). Attention comes from the notch

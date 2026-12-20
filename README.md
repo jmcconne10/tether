@@ -6,7 +6,7 @@ waiting for input, asking for permission, or finished. It supports Claude Code a
 > **Status: early development.** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
 > when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
-> Jumping back to the right terminal and approving from the notch come in later milestones. See
+> Clicking a session takes you to it. Approving from the notch comes in a later milestone. See
 > [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
 
 Requires macOS 26 or later. MIT licensed.
@@ -36,7 +36,7 @@ session's terminal closes, and sends it to Tether's socket at
 `~/Library/Application Support/Tether/tether.sock`.
 
 - **Each session** gets a row in the menu: project folder, state (working, needs permission, needs input,
-  finished) and how long it's been in that state. Click a finished row to mark it as seen.
+  finished) and how long it's been in that state. Click a row to jump to the session and mark it as seen.
 - **Sessions disappear** when you `/exit`, when the `claude` process ends (checked every 15 s), or after an
   hour without events if Tether doesn't know the process. Headless `claude -p` runs never show up.
 
@@ -53,6 +53,22 @@ the next launch updates the hooks to the new location.
 ```sh
 echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
 ```
+
+## Jumping to a session
+
+Click a session in the notch, the menu or its notification:
+
+| Session runs in | Where you land |
+|---|---|
+| Terminal | Its own tab, also when the window is minimized or full screen |
+| VS Code, Antigravity IDE | The window with that project open |
+| Antigravity App, other terminals (iTerm2, Ghostty, Warp, …) | The app |
+
+- **Permission:** to select a Terminal tab, macOS asks once whether Tether may control Terminal. If you refuse, Terminal
+  still comes forward, and the menu links to the setting.
+- **Editor terminals:** if you started the agent in an editor's built-in terminal, its window is picked only when you
+  started it in a repository's root folder. Otherwise the editor just comes forward.
+- **tmux** isn't supported yet: a click may only mark the session as seen.
 
 ## Privacy
 

@@ -174,6 +174,16 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 - Any other window Tether opens must use `level = .floating` and `orderFrontRegardless()`. An agent app launched
   in the background may be refused `activate()`, and its window then opens behind other apps' windows (seen in M3).
 
+### 8. Jumping to a session
+- `JumpPlanner` (TetherCore) decides and `JumpController` (app) carries it out. If a refinement fails, the host app still
+  comes forward. The host app is the outermost regular app in `host.process_chain`.
+- Terminal tabs are selected by TTY with a fixed script run by `osascript`, off the main thread. Pass values as arguments,
+  never in the script text. Address windows by `id`: a loop variable means "the nth window", and raising one reorders them.
+- Never open an editor folder that might not be a window's root: that opens a new window. `cwd` follows the agent around,
+  and `CLAUDE_PROJECT_DIR` is only the launch folder.
+- Only the user's click may trigger the Automation prompt, never an alert.
+- The helper sends allow-listed environment variables only (`HookHelper.allowedEnvironment`).
+
 ## Conventions
 
 - **Platform:** **macOS 26+ only** (decided), so use the newest SwiftUI/AppKit APIs freely, with no

@@ -183,6 +183,15 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Re-check:** flag names in `agy --help`.
 - **Status:** built (`AntigravityAdapter`).
 
+### E3. Jumping lands on the IDE's project window, but only on the App itself (Scope)
+- **Assumes:** opening a folder in the running IDE focuses the window that already has it, and `workspacePaths` in the
+  payload is that folder. The App has no documented way to open a conversation (`antigravity://` routes are undocumented).
+- **Reason:** F1 rules out undocumented routes. With several workspace paths, or an `agy` started in the IDE's terminal
+  outside a repository root, Tether only brings the IDE forward, because opening the wrong folder opens a new window.
+- **Re-check:** two IDE windows, click the session of the one behind; look for documented URL routes.
+- **If routes get documented:** open the conversation by `conversationId`.
+- **Status:** built (`JumpPlanner`, `JumpController`); checked by hand 2026-12-19 in the App, the IDE and `agy` in Terminal.
+
 ## Policy
 
 ### F1. No undocumented internals (Scope)
