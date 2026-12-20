@@ -1,27 +1,33 @@
 import Foundation
 
 /// The logic of the `tether-hook` helper (CLAUDE.md decision 1): a dumb pipe that wraps an agent's stdin JSON
-/// in a v1 envelope (docs/protocol.md §1) and sends it to Tether's socket. It never reads a reply in M3, and
-/// every failure path does nothing, so the helper always exits 0 with no output (decision 2).
+/// in a v1 envelope (docs/protocol.md §1) and sends it to Tether's socket. With `--wait`
+/// it returns the app's answer for the agent to read on stdout. Every failure path returns nothing, so the helper always
+/// exits 0 and at worst says nothing (decision 2).
 public enum HookHelper {
     /// Bigger payloads are dropped. Hook JSON is small; the cap stops a runaway payload from being buffered.
     public static let maxPayloadBytes = 4 << 20
+
+    /// How long `--wait` waits. Less than the hook's own 600 s timeout (ClaudeHookConfig) and more than the app's
+    /// (SessionStore.requestTimeout), so the app normally gives up first.
+    static let replyTimeout: TimeInterval = 590
 
     /// Ancestors beyond this are left out; the agent is normally within the first two or three.
     static let maxChainLength = 12
 
     /// Everything the helper does after reading stdin. `arguments` is the helper's argv
-    /// (`tether-hook <agent> [--record]`); `parentPID` is the process that ran the hook (usually `sh`).
+    /// (`tether-hook <agent> [--record] [--wait]`); `parentPID` is the process that ran the hook (usually `sh`).
     /// With `--record` the envelope goes to a file under `recordingsRoot` instead of the socket (PayloadRecorder).
+    @discardableResult
     public static func run(arguments: [String], stdin: Data, socketPath: String, hookPID: Int32, parentPID: Int32,
                            now: Date, inspector: some ProcessInspector, sender: some EnvelopeSender,
                            recordingsRoot: String = SupportPaths.recordingsFolder(),
-                           environment: [String: String] = [:]) {
-        guard arguments.count > 1 else { return }
+                           environment: [String: String] = [:]) -> Data? {
+        guard arguments.count > 1 else { return nil }
         let record = arguments.dropFirst(2).contains("--record")
         // No socket means the app isn't running: stop before doing any work, so the agent isn't slowed down.
         // Recording doesn't need the app.
-        guard record || FileManager.default.fileExists(atPath: socketPath) else { return }
+        guard record || FileManager.default.fileExists(atPath: socketPath) else { return nil }
 
         var chain: [ProcessChainEntry] = []
         var tty: String?
@@ -41,13 +47,19 @@ public enum HookHelper {
         let options = Array(arguments.dropFirst(2))
         let event = options.firstIndex(of: "--event").flatMap { $0 + 1 < options.count ? options[$0 + 1] : nil }
         guard let data = envelope(agent: arguments[1], payload: stdin, host: host, receivedAt: now,
-                                  hookEvent: event) else { return }
+                                  hookEvent: event) else { return nil }
         if record {
             PayloadRecorder.write(envelope: data, payload: String(decoding: stdin, as: UTF8.self), agent: arguments[1],
                                   hookPID: hookPID, now: now, root: recordingsRoot, eventArgument: event)
+        } else if options.contains("--wait") {
+            // Only complete JSON reaches the agent: if the app quits halfway through, that's no answer.
+            guard let reply = sender.request(data, toSocketAt: socketPath, timeout: replyTimeout),
+                  case .object = try? OrderedJSON.parse(String(decoding: reply, as: UTF8.self)) else { return nil }
+            return reply
         } else {
             sender.send(data, toSocketAt: socketPath)
         }
+        return nil
     }
 
     /// Builds the envelope bytes, or nil if the payload shouldn't be sent (empty, too big, not a JSON object,

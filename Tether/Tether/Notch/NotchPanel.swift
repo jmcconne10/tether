@@ -24,7 +24,7 @@ final class NotchPanel: NSPanel {
         isReleasedWhenClosed = false
     }
 
-    // Nothing in the overlay takes typing until M9, so it never takes focus from the user's editor.
+    // Nothing in the overlay takes typing (its buttons work without it), so it never takes focus from the user's editor.
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }

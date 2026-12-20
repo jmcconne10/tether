@@ -28,4 +28,6 @@ public protocol ProcessInspector: Sendable {
 /// Delivers envelope bytes to the app's socket. Injected so the helper can be tested without a socket.
 public protocol EnvelopeSender: Sendable {
     func send(_ data: Data, toSocketAt path: String)
+    /// Sends, then waits for the app's answer. nil when there's none.
+    func request(_ data: Data, toSocketAt path: String, timeout: TimeInterval) -> Data?
 }

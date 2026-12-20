@@ -25,10 +25,11 @@ final class NotchController {
     @ObservationIgnored private var ignoreHoverUntilExit = false
     @ObservationIgnored private let store: SessionStore
     @ObservationIgnored private let jumper: JumpController
+    @ObservationIgnored private let replies: PermissionReplies
     @ObservationIgnored private let model = NotchViewModel()
 
     /// The window is fixed and large enough for the expanded list; only the shape inside it changes.
-    static let windowSize = CGSize(width: 640, height: 300)
+    static let windowSize = CGSize(width: 640, height: 480)
     /// Displays reconnect in stages after sleep, so wait for the changes to settle (docs/research.md §3.1).
     private static let screenChangeDebounce: Duration = .milliseconds(500)
     private static let preferenceKey = "notchDisplay"
@@ -38,14 +39,18 @@ final class NotchController {
     /// Wait this long after the pointer leaves before closing, so a brief slip outside doesn't.
     private static let collapseDelay: Duration = .milliseconds(500)
 
-    init(store: SessionStore, jumper: JumpController) {
+    init(store: SessionStore, jumper: JumpController, replies: PermissionReplies) {
         self.store = store
         self.jumper = jumper
+        self.replies = replies
         UserDefaults.standard.register(defaults: [Self.enabledKey: true])
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         preference = UserDefaults.standard.data(forKey: Self.preferenceKey)
             .flatMap { try? JSONDecoder().decode(DisplayPreference.self, from: $0) } ?? .automatic
     }
+
+    /// Whether permission requests can be shown right now.
+    var isShowing: Bool { currentDisplay != nil }
 
     func start() {
         screenObserver = NotificationCenter.default.addObserver(
@@ -86,6 +91,7 @@ final class NotchController {
             currentDisplay = nil
             model.expanded = false
             panel?.orderOut(nil)
+            replies.releaseAll()  // nowhere left to answer them
             return
         }
         currentDisplay = display
@@ -103,7 +109,8 @@ final class NotchController {
                                                width: visible.width, height: visible.height)
             },
             onToggle: { [weak self] in self?.toggle() },
-            onSelect: { [weak self] in self?.select($0) })
+            onSelect: { [weak self] in self?.select($0) },
+            onAnswer: { [replies] in replies.answer($0, with: $1) })
         let hosting = NSHostingView(rootView: view)
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]

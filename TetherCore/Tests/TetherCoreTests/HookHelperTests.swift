@@ -75,6 +75,32 @@ import Testing
     final class RecordingSender: EnvelopeSender {
         let sent = Mutex<[(Data, String)]>([])
         func send(_ data: Data, toSocketAt path: String) { sent.withLock { $0.append((data, path)) } }
+
+        let reply: Data?
+        let timeouts = Mutex<[TimeInterval]>([])
+        init(reply: Data? = nil) { self.reply = reply }
+        func request(_ data: Data, toSocketAt path: String, timeout: TimeInterval) -> Data? {
+            send(data, toSocketAt: path)
+            timeouts.withLock { $0.append(timeout) }
+            return reply
+        }
+    }
+
+    // M9 plan, decisions 2 and 3. Claude Code's timeout for this hook is 600 s.
+    @Test("With --wait the helper returns the app's JSON answer, and anything else as no answer", arguments: [
+        (["--wait"], #"{"ok":true}"#, #"{"ok":true}"#),
+        (["--wait"], #"{"ok":tr"#, nil),  // the app quit halfway
+        (["--wait"], nil, nil),
+        ([], #"{"ok":true}"#, nil),
+    ] as [([String], String?, String?)])
+    func waitsForAnswer(options: [String], reply: String?, expected: String?) throws {
+        let sender = RecordingSender(reply: reply.map { Data($0.utf8) })
+        let output = HookHelper.run(arguments: ["tether-hook", "claude-code"] + options, stdin: Self.stop,
+                                    socketPath: try socketStandIn(), hookPID: 900, parentPID: 800, now: Self.receivedAt,
+                                    inspector: FakeProcesses(Self.processes), sender: sender)
+        #expect(output == expected.map { Data($0.utf8) })
+        #expect(sender.sent.withLock { $0.count } == 1)
+        #expect(sender.timeouts.withLock { $0 } == (options.isEmpty ? [] : [590]))
     }
 
     static let processes = [

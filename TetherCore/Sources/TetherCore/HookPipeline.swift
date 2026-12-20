@@ -13,6 +13,11 @@ public struct HookPipeline: Sendable {
         self.now = now
     }
 
+    /// The user's decision in the asking agent's own format, or nil if it has none.
+    public func reply(_ decision: PermissionDecision, to event: TetherEvent) -> Data? {
+        adapters[event.agent]?.reply(decision, to: event)
+    }
+
     public func handle(_ data: Data) -> TetherEvent? {
         guard let envelope = try? Envelope.decode(data) else {
             Self.log.debug("Dropped \(data.count, privacy: .public) bytes that aren't a v1 envelope")

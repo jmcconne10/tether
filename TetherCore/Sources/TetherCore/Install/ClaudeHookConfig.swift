@@ -32,7 +32,6 @@ public enum ClaudeHookConfig {
         let existing = document["hooks"]
         guard case .object(let members) = existing ?? .object([]) else { throw ShapeError.unexpected("hooks") }
         var hooks = OrderedJSON.object(members)
-        let hook = tetherHook(helperPath: helperPath)
         var removedAny = false
 
         for key in members.map(\.key) {
@@ -41,6 +40,7 @@ public enum ClaudeHookConfig {
                 if wanted { throw ShapeError.unexpected("hooks.\(key)") }
                 continue  // not ours to judge; Claude Code reports a malformed event itself
             }
+            let hook = tetherHook(event: key, helperPath: helperPath)
             var result = reconcile(groups, replacement: wanted ? hook : nil)
             if wanted && !result.replaced { result.groups.append(group(hook)) }
             removedAny = removedAny || result.removed
@@ -48,7 +48,7 @@ public enum ClaudeHookConfig {
             hooks[key] = result.groups.isEmpty && result.removed ? nil : .array(result.groups)
         }
         for event in events where hooks[event] == nil {
-            hooks[event] = .array([group(hook)])
+            hooks[event] = .array([group(tetherHook(event: event, helperPath: helperPath))])
         }
 
         if case .object(let final) = hooks, final.isEmpty, existing == nil || removedAny {
@@ -117,11 +117,13 @@ public enum ClaudeHookConfig {
 
     /// `{"type": "command", "command": …, "timeout": 5}`, placed in a group with no matcher, so it fires for
     /// every tool and notification type. The 5 s timeout bounds the helper; it normally finishes in milliseconds.
-    static func tetherHook(helperPath: String) -> OrderedJSON {
-        .object([
+    /// `PermissionRequest` is the exception: its helper waits for the user's answer (M9), and gives up before this timeout.
+    static func tetherHook(event: String, helperPath: String) -> OrderedJSON {
+        let waits = event == "PermissionRequest"
+        return .object([
             .init("type", .string("command")),
-            .init("command", .string(command(helperPath: helperPath))),
-            .init("timeout", .number("5")),
+            .init("command", .string(command(helperPath: helperPath, extraArguments: waits ? ["--wait"] : []))),
+            .init("timeout", .number(waits ? "600" : "5")),
         ])
     }
 }

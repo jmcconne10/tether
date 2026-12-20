@@ -18,6 +18,7 @@ public struct ClaudeCodeAdapter: AgentAdapter {
         let kind: TetherEvent.Kind
         var attention: TetherEvent.Attention?
         var outcome: TetherEvent.Outcome?
+        var request: TetherEvent.Request?
         switch hookName {
         case "PreToolUse" where fields["tool_name"]?.stringValue == Self.askUserQuestion,
              "PermissionRequest" where fields["tool_name"]?.stringValue == Self.askUserQuestion:
@@ -30,6 +31,7 @@ public struct ClaudeCodeAdapter: AgentAdapter {
         case "PreToolUse": kind = .toolStarted
         case "PostToolUse", "PostToolUseFailure": kind = .toolFinished
         case "PermissionRequest":
+            request = ClaudePermission.request(id: id, fields: fields)
             kind = .attentionPermission
             attention = .init(reason: .permission, confidence: .reported)
         case "Notification":
@@ -62,11 +64,14 @@ public struct ClaudeCodeAdapter: AgentAdapter {
         }
 
         var tool: TetherEvent.Tool?
+        var toolInput: JSONValue?
         if ["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"].contains(hookName) {
             tool = .init(name: fields["tool_name"]?.stringValue,
                          id: fields["tool_use_id"]?.stringValue,  // absent on PermissionRequest
                          error: fields["error"]?.stringValue)      // only on PostToolUseFailure
         }
+
+        if ["PermissionRequest", "PostToolUse", "PostToolUseFailure"].contains(hookName) { toolInput = fields["tool_input"] }
 
         return TetherEvent(
             id: id,
@@ -82,9 +87,16 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             tool: tool,
             attention: attention,
             outcome: outcome,
+            request: request,
+            toolInput: toolInput,
             host: envelope.host,
             raw: envelope.payload
         )
+    }
+
+    public func reply(_ decision: PermissionDecision, to event: TetherEvent) -> Data? {
+        guard case .object(let fields) = event.raw else { return nil }
+        return ClaudePermission.reply(decision, fields: fields)
     }
 
     private static func isShell(_ task: JSONValue) -> Bool {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The normalized event every adapter produces and the rest of the app consumes.
-/// Schema: docs/protocol.md §2. `request` (blocking decisions) is added in M9.
+/// Schema: docs/protocol.md §2.
 public struct TetherEvent: Sendable, Equatable, Codable {
     public enum Kind: String, Sendable, Codable {
         case sessionStarted = "session.started"
@@ -69,6 +69,33 @@ public struct TetherEvent: Sendable, Equatable, Codable {
         }
     }
 
+    /// Present when the hook is waiting for the user's decision (M9). Holds everything the UI needs to show, so the user
+    /// never decides on something they can't see.
+    public struct Request: Sendable, Equatable, Codable, Identifiable {
+        public var id: UUID
+        public var options: [PermissionDecision]
+        /// When the app stops waiting and leaves the agent's own prompt to decide.
+        public var expiresAt: Date?
+        /// The whole request as text, with invisible characters escaped.
+        public var detail: String
+        /// The rules `allow_always` would save, e.g. "Bash(npm test)", and where, e.g. "this project".
+        public var alwaysRules: [String]?
+        public var alwaysScope: String?
+
+        public init(id: UUID, options: [PermissionDecision], expiresAt: Date? = nil, detail: String,
+                    alwaysRules: [String]? = nil, alwaysScope: String? = nil) {
+            self.id = id; self.options = options; self.expiresAt = expiresAt; self.detail = detail
+            self.alwaysRules = alwaysRules; self.alwaysScope = alwaysScope
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case id, options, detail
+            case expiresAt = "expires_at"
+            case alwaysRules = "always_rules"
+            case alwaysScope = "always_scope"
+        }
+    }
+
     public var v: Int = 1
     public var id: UUID
     public var time: Date
@@ -79,15 +106,25 @@ public struct TetherEvent: Sendable, Equatable, Codable {
     public var tool: Tool?
     public var attention: Attention?
     public var outcome: Outcome?
+    public var request: Request?
+    /// The tool's input, on permission requests and finished tools: it tells which open request a finished tool answers,
+    /// because Claude's `PermissionRequest` has no tool id.
+    public var toolInput: JSONValue?
     public var host: HostInfo?
     public var raw: JSONValue?
 
+    private enum CodingKeys: String, CodingKey {
+        case v, id, time, agent, product, session, kind, tool, attention, outcome, request, host, raw
+        case toolInput = "tool_input"
+    }
+
     public init(id: UUID, time: Date, agent: String, product: String? = nil, session: Session, kind: Kind,
                 tool: Tool? = nil, attention: Attention? = nil, outcome: Outcome? = nil,
+                request: Request? = nil, toolInput: JSONValue? = nil,
                 host: HostInfo? = nil, raw: JSONValue? = nil) {
         self.id = id; self.time = time; self.agent = agent; self.product = product; self.session = session
         self.kind = kind; self.tool = tool; self.attention = attention; self.outcome = outcome
-        self.host = host; self.raw = raw
+        self.request = request; self.toolInput = toolInput; self.host = host; self.raw = raw
     }
 
     public func encoded() throws -> Data {

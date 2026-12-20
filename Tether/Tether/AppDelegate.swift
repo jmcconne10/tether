@@ -11,7 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let antigravityHooks = AgentHooks(displayName: "Antigravity")
     private let notice = InstallNoticeController()
     private(set) lazy var jumper = JumpController(store: store)
-    private(set) lazy var notch = NotchController(store: store, jumper: jumper)
+    private let pipeline = HookPipeline(adapters: [ClaudeCodeAdapter(), AntigravityAdapter()])
+    private(set) lazy var replies = PermissionReplies(store: store) { [pipeline] in pipeline.reply($0, to: $1) }
+    private(set) lazy var notch = NotchController(store: store, jumper: jumper, replies: replies)
+    let settings = PermissionSettings()
     private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
@@ -35,19 +38,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.inferApprovalWaits = UserDefaults.standard.bool(forKey: Self.inferApprovalWaitsKey)
 
         let store = self.store
-        let pipeline = HookPipeline(adapters: [ClaudeCodeAdapter(), AntigravityAdapter()])
-        let listener = SocketListener(path: SupportPaths.socketPath()) { [weak self] data in
+        let pipeline = self.pipeline
+        let listener = SocketListener(path: SupportPaths.socketPath(), onMessage: { [weak self] data, connection in
             // Runs on the listener's background queue, so decoding stays off the main thread.
             guard let event = pipeline.handle(data) else { return }
             // DispatchQueue.main keeps events in arrival order (unstructured Tasks don't promise that).
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    let alerts = store.apply(event)
-                    self?.alerts.deliver(alerts)
-                    self?.scheduleApprovalCheck()
+                    guard let self else { return }
+                    // Dropping the connection lets the hook go, so Claude's own prompt is the only one.
+                    let canAnswer = self.settings.approveFromNotch && self.notch.isShowing
+                    self.alerts.deliver(self.replies.apply(event, connection: canAnswer ? connection : nil))
+                    self.scheduleApprovalCheck()
                 }
             }
-        }
+        })
         do {
             try listener.start()
             self.listener = listener
@@ -84,10 +89,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.sweepInterval)
                 store.sweep()
+                self?.replies.sweep()
                 await self?.alerts.refreshPermission()
                 await self?.jumper.refreshPermission()
             }
         }
+    }
+
+    /// Turning it off also lets go of every hook that's waiting.
+    func setApproveFromNotch(_ on: Bool) {
+        settings.approveFromNotch = on
+        if !on { replies.releaseAll() }
     }
 
     /// Changes the inference setting and remembers it. Turning it off also takes back a guess that's showing.

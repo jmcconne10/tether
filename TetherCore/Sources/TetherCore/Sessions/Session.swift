@@ -73,6 +73,38 @@ public struct Session: Sendable, Equatable {
     /// The last event ended the turn (finished, failed or interrupted). Survives being marked as seen.
     public private(set) var turnEnded = false
 
+    /// A permission request whose hook is still waiting for an answer.
+    public struct OpenRequest: Sendable, Equatable, Identifiable {
+        public var request: TetherEvent.Request
+        public var toolName: String?
+        public var toolInput: JSONValue?
+        public var id: UUID { request.id }
+    }
+
+    /// Oldest first. The session needs permission for as long as any is open.
+    public private(set) var openRequests: [OpenRequest] = []
+
+    /// The user answered a request in Tether.
+    func answering(_ id: UUID, at date: Date) -> Session {
+        guard openRequests.contains(where: { $0.id == id }) else { return self }
+        var next = self
+        next.openRequests.removeAll { $0.id == id }
+        // The next hook only comes when the tool ends, which can be minutes away.
+        if next.openRequests.isEmpty, state == .needsPermission {
+            next.state = .working
+            next.stateChangedAt = date
+        }
+        return next
+    }
+
+    /// The request can't be answered in Tether any more (its hook ended, or Tether stopped waiting).
+    /// The state stays: the agent's own prompt is most likely still waiting.
+    func closingRequest(_ id: UUID) -> Session {
+        var next = self
+        next.openRequests.removeAll { $0.id == id }
+        return next
+    }
+
     /// The folder's last path component, e.g. "demo" for /Users/dev/projects/demo.
     public var projectName: String {
         guard let cwd else { return key.id }
@@ -124,6 +156,25 @@ public struct Session: Sendable, Equatable {
         case .sessionEnded:
             break  // SessionStore removes the session
         }
+        switch event.kind {
+        case .toolFinished:
+            // Approved in the terminal. Claude leaves the hook running then, so the tool's end is the only sign of it
+            // (measured 2026-12-20, docs/research.md §3.4). Its input identifies it, for lack of a tool id.
+            if let input = event.toolInput, let index = next.openRequests.firstIndex(where: {
+                $0.toolName == event.tool?.name && $0.toolInput == input
+            }) { next.openRequests.remove(at: index) }
+        case .turnFinished where event.outcome?.backgroundWork == true:
+            break  // a subagent may still be asking
+        case .sessionStarted, .turnStarted, .turnFinished, .turnFailed, .turnInterrupted:
+            next.openRequests = []
+        default:
+            break
+        }
+        if let request = event.request {
+            next.openRequests.append(OpenRequest(request: request, toolName: event.tool?.name, toolInput: event.toolInput))
+        }
+        // Other tools can run while one waits; their events don't answer it.
+        if !next.openRequests.isEmpty { next.state = .needsPermission }
         // A permission request says whether it's a guess; anything that leaves needsPermission ends the guess.
         if next.state != .needsPermission {
             next.attentionIsInferred = false

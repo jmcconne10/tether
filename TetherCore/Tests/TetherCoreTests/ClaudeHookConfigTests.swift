@@ -96,6 +96,14 @@ import Testing
         """)
     }
 
+    // M9 plan, decisions 2 and 3: only this hook waits, for less time than Claude allows it.
+    @Test("The PermissionRequest hook waits for an answer and gets a longer timeout")
+    func permissionRequestHookWaits() throws {
+        let installed = try install(["PermissionRequest"], into: "{}")
+        #expect(installed.contains(#"exec \"$f\" claude-code --wait""#))
+        #expect(installed.contains(#""timeout": 600"#))
+    }
+
     @Test("Installing keeps the user's settings and hooks, including a shared matcher group, and appends ours")
     func installKeepsUserHooks() throws {
         let original = """

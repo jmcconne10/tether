@@ -69,6 +69,9 @@ private struct MenuContent: View {
         }
         Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },
                                               set: { appDelegate.notch.setEnabled($0) }))
+        Toggle("Approve from Notch", isOn: Binding(get: { appDelegate.settings.approveFromNotch },
+                                                   set: { appDelegate.setApproveFromNotch($0) }))
+            .disabled(!appDelegate.notch.isEnabled)
         NotchDisplayMenu(notch: appDelegate.notch)
         Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
             get: { store.inferApprovalWaits },

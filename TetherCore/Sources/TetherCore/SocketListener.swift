@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 import os
 
-/// Listens on a Unix domain socket and delivers each connection's bytes, read to EOF. Decoding is
-/// HookPipeline's job.
+/// Listens on a Unix domain socket and delivers each connection's bytes. A message ends at EOF, or at a NUL byte when the
+/// client wants to keep the connection open for an answer (JSON never contains a raw NUL). Decoding is HookPipeline's job.
 ///
 /// Thread safety: all mutable state is touched only on `queue` (a private serial queue), which is why the
 /// class can promise `Sendable` by hand (`@unchecked`). The compiler can't verify that confinement itself.
@@ -18,7 +18,8 @@ public final class SocketListener: @unchecked Sendable {
     }
 
     public let path: String
-    private let onData: @Sendable (Data) -> Void
+    /// The connection is nil when the client already finished sending by closing, so it can't be answered.
+    private let onMessage: @Sendable (Data, HookConnection?) -> Void
     private let queue = DispatchQueue(label: "io.github.jmcconne10.tether.socket")
     private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "socket")
 
@@ -30,10 +31,16 @@ public final class SocketListener: @unchecked Sendable {
     static let maxMessageBytes = 1 << 20
     /// How long a client may go silent before we give up on it, so one stuck client can't block the queue.
     static let readTimeoutSeconds = 2
+    /// How long the app has to pick up a request before its hook is let go (a hung main thread must not hold an agent).
+    static let claimTimeoutSeconds: TimeInterval = 2
 
-    public init(path: String, onData: @escaping @Sendable (Data) -> Void) {
+    public init(path: String, onMessage: @escaping @Sendable (Data, HookConnection?) -> Void) {
         self.path = path
-        self.onData = onData
+        self.onMessage = onMessage
+    }
+
+    public convenience init(path: String, onData: @escaping @Sendable (Data) -> Void) {
+        self.init(path: path, onMessage: { data, _ in onData(data) })
     }
 
     /// Creates the folder and socket and starts listening. Quick and non-blocking, so it's fine to call from
@@ -119,7 +126,8 @@ public final class SocketListener: @unchecked Sendable {
 
     /// Reads one connection to EOF, decodes it, and delivers it. Runs on `queue`, one client at a time.
     private func handle(_ client: Int32) {
-        defer { close(client) }
+        var connection: HookConnection?
+        defer { if connection == nil { close(client) } }
         // Ask the kernel which user is on the other end (CLAUDE.md: check the peer UID on accept).
         var peerUID = uid_t()
         var peerGID = gid_t()
@@ -132,7 +140,7 @@ public final class SocketListener: @unchecked Sendable {
         var timeout = timeval(tv_sec: Self.readTimeoutSeconds, tv_usec: 0)
         _ = setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 
-        guard let data = readToEnd(client) else {
+        guard let (data, wantsReply) = readMessage(client) else {
             Self.log.debug("Dropped a connection: timed out, failed, or too large")
             return
         }
@@ -141,19 +149,27 @@ public final class SocketListener: @unchecked Sendable {
         guard !data.isEmpty else { return }
         // Log only the size, never the bytes: payloads can contain prompts (CLAUDE.md privacy rule).
         Self.log.debug("Received \(data.count, privacy: .public) bytes")
-        onData(data)
+        if wantsReply {
+            connection = HookConnection(fd: client)  // owns the socket from here
+            connection?.releaseUnlessClaimed(within: Self.claimTimeoutSeconds)
+        }
+        onMessage(data, connection)
     }
 
     /// nil on timeout, error, or a payload over the cap.
-    private func readToEnd(_ fd: Int32) -> Data? {
+    private func readMessage(_ fd: Int32) -> (data: Data, wantsReply: Bool)? {
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         while true {
             let count = read(fd, &buffer, buffer.count)
-            if count == 0 { return data }  // EOF: the client closed its end
+            if count == 0 { return (data, false) }  // EOF: the client closed its end
             if count < 0 {
                 if errno == EINTR { continue }
                 return nil
+            }
+            if let end = buffer[0..<count].firstIndex(of: 0) {
+                data.append(contentsOf: buffer[0..<end])
+                return data.count > Self.maxMessageBytes ? nil : (data, true)
             }
             data.append(contentsOf: buffer[0..<count])
             if data.count > Self.maxMessageBytes { return nil }

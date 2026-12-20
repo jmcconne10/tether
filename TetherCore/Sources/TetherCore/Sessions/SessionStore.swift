@@ -94,6 +94,26 @@ public final class SessionStore {
         }
     }
 
+    // MARK: Permission requests (PermissionReplies owns the connections)
+
+    var openRequestIDs: Set<UUID> {
+        Set(sessions.values.flatMap { $0.openRequests.map(\.id) })
+    }
+
+    func answerRequest(_ id: UUID) {
+        let date = now()
+        updateRequest(id) { $0.answering(id, at: date) }
+    }
+
+    func closeRequest(_ id: UUID) {
+        updateRequest(id) { $0.closingRequest(id) }
+    }
+
+    private func updateRequest(_ id: UUID, _ change: (Session) -> Session) {
+        guard let (key, session) = sessions.first(where: { $0.value.openRequests.contains { $0.id == id } }) else { return }
+        sessions[key] = change(session)
+    }
+
     /// Marks a row as seen: the session and, for a root, its subagents (their rows are folded into it).
     public func markSeen(_ key: SessionKey) {
         let date = now()

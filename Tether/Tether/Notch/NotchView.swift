@@ -21,16 +21,17 @@ struct NotchView: View {
     let onVisibleSizeChange: (CGSize) -> Void
     let onToggle: () -> Void
     let onSelect: (SessionKey) -> Void
+    let onAnswer: (UUID, PermissionDecision) -> Void
 
     var body: some View {
         let rows = store.sortedSessions
         let summary = NotchSummary(rows: rows)
-        let size = Self.visibleSize(summary: summary, rows: rows.count, expanded: model.expanded, layout: layout)
+        let size = Self.visibleSize(summary: summary, rows: rows, expanded: model.expanded, layout: layout)
         ZStack(alignment: .top) {
             NotchShape(radius: model.expanded ? 18 : layout.notchSize.height / 3)
                 .fill(.black)
             if model.expanded {
-                ExpandedList(rows: rows, onSelect: onSelect, topInset: layout.notchSize.height)
+                ExpandedList(rows: rows, onSelect: onSelect, onAnswer: onAnswer, topInset: layout.notchSize.height)
                     .transition(.opacity.animation(.easeOut(duration: 0.15).delay(0.1)))
             } else {
                 CollapsedWings(summary: summary, notchSize: layout.notchSize)
@@ -55,10 +56,11 @@ struct NotchView: View {
     static let rowHeight: CGFloat = 40
 
     /// How big the visible shape is in each state. The window is fixed; only this changes.
-    static func visibleSize(summary: NotchSummary, rows: Int, expanded: Bool, layout: NotchLayout) -> CGSize {
+    static func visibleSize(summary: NotchSummary, rows: [Session], expanded: Bool, layout: NotchLayout) -> CGSize {
         let notch = layout.notchSize
         if expanded {
-            let height = notch.height + 10 + CGFloat(max(rows, 1)) * rowHeight + 10
+            let cards = rows.compactMap(\.openRequests.first).map { PermissionCard.height(for: $0.request) }.reduce(0, +)
+            let height = notch.height + 10 + CGFloat(max(rows.count, 1)) * rowHeight + cards + 10
             return CGSize(width: max(expandedWidth, notch.width),
                           height: min(height, NotchController.windowSize.height - 4))
         }
@@ -123,23 +125,34 @@ private struct CollapsedWings: View {
 private struct ExpandedList: View {
     let rows: [Session]
     let onSelect: (SessionKey) -> Void
+    let onAnswer: (UUID, PermissionDecision) -> Void
     let topInset: CGFloat
 
     var body: some View {
         // Ages are recomputed every 30 s while the list is open.
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            VStack(spacing: 0) {
-                if rows.isEmpty {
-                    Text("No active sessions")
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(height: NotchView.rowHeight)
+            ScrollView {
+                VStack(spacing: 0) {
+                    if rows.isEmpty {
+                        Text("No active sessions")
+                            .foregroundStyle(.white.opacity(0.6))
+                            .frame(height: NotchView.rowHeight)
+                    }
+                    ForEach(rows, id: \.key) { session in
+                        SessionRow(session: session, now: context.date) { onSelect(session.key) }
+                        if let request = session.openRequests.first {
+                            PermissionCard(request: request, count: session.openRequests.count) {
+                                onAnswer(request.id, $0)
+                            }
+                        }
+                    }
                 }
-                ForEach(rows, id: \.key) { session in
-                    SessionRow(session: session, now: context.date) { onSelect(session.key) }
-                }
+                .frame(maxWidth: .infinity)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .padding(.horizontal, 12)
             .padding(.top, topInset + 10)
+            .padding(.bottom, 6)
             .frame(maxHeight: .infinity, alignment: .top)
         }
     }
