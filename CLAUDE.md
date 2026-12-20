@@ -13,8 +13,8 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M8 (Jump back) is in progress** on branch `m8-jump-back`; see
-  `.claude/plans/2026-12-19-m8-jump-back.md`. M7 (Alerts) is complete and merged.
+  without approval. Status: **M8 (Jump back) is complete** on branch `m8-jump-back`; see the
+  Handoff in `.claude/plans/2026-12-19-m8-jump-back.md`. Next is M9 (Approve or deny from the notch).
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -88,7 +88,7 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
   no hook. Subagent sessions roll up into their root (`parent_id`).
 - Alerts (M7): a sound (on by default) and a macOS notification (off by default) when a row's state changes into one
   that needs the user. `AlertPolicy` decides, and stays quiet if the session's host app is frontmost with input in the
-  last 60 s (per app, not per tab). Notification text is project, agent and state only, never prompts, commands or
+  last 60 s (per app; in Terminal also per tab, if Automation is allowed). Notification text is project, agent and state only, never prompts, commands or
   agent messages. `UNUserNotificationCenter.add` succeeds even when macOS blocks notifications, so check
   `notificationSettings()`. Rules: `docs/protocol.md` §3.
 
@@ -104,6 +104,8 @@ States: `idle`, `working`, `needsPermission`, `needsInput`, `finished` (done but
   `PermissionRequest` + a tool-less `permission_prompt`, so treat it as needs input. Ignore
   `SubagentStart`/`SubagentStop`: an internal `SubagentStop` follows every `Stop`. `idle_prompt` doesn't
   re-alert a finished session.
+- A `Stop` with only `shell` entries in `background_tasks` counts as finished, because a server may never end; a
+  `subagent` entry keeps the session working.
 
 **Antigravity** (one global file `~/.gemini/config/hooks.json` shared by the App, the IDE and the `agy` CLI; workspace
 files live at `.agents/hooks.json`):
