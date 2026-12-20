@@ -115,7 +115,7 @@ Use sessions in `default` permission mode: `auto` rarely prompts.
 | 5 | Quit Tether with a request open: the terminal prompt works, no error | Pass (2026-12-20, scripted real session: the helper left within 0.2 s of the quit, then "Yes" in the terminal ran the tool) |
 | 6 | Two sessions asking at once: each answer reaches the right one | Pass (2026-12-20, reported by the owner, in Terminal) |
 | 7 | A question and a plan approval: no buttons, the row still alerts and jumps | Pass, both (2026-12-20, reported by the owner, in Terminal) |
-| 8 | A long, multi-line command: readable in full | |
+| 8 | A long, multi-line command: readable in full | Pass (2026-12-20, owner read it in the notch card and clicked Allow Once; `probe8.txt` has 30 lines ending `thirty`) |
 | 9 | Open the list by hovering and click at once where Allow appears: nothing is approved | |
 | 10 | The same from a Claude session in VS Code | |
 | 11 | "Approve from Notch" off: alert only, the normal prompt works | |
@@ -157,6 +157,9 @@ None before starting. Step 1 can raise one (the hidden prompt).
   prompt rather than the notch box. A test window (outside the repo) built from the real `NotchView` and `PermissionCard`
   with that exact command looked right: about 10 lines, "Scroll to read it all", Allow Once grey until the bottom, then
   enabled. That window scrolled from code, so **real trackpad scrolling in the notch panel is unconfirmed**.
+
+- Check 8 passes (2026-12-20): the owner read the whole command in the notch card and approved it there; `probe8.txt` has 30
+  lines. Earlier tries had been looking at the terminal's prompt, not the notch.
 
 ## Resume here (written 2026-12-20, mid step 6)
 
