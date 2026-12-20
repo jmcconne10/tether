@@ -275,6 +275,21 @@ Details:
 
 **Lesson for Tether:** the open connection itself identifies the request, so no ID matching is needed.
 
+**Measured in M9** (2026-12-20, Claude Code 2.1.353, interactive sessions in `default` mode):
+- The terminal prompt is shown **while** the hook runs, and whichever answers first wins. `permission_prompt` still follows
+  after 6 s.
+- A hook's `allow` runs the tool, and `deny` stops it without interrupting the turn. With no output, or when the hook
+  timeout kills it (SIGTERM), the prompt stays and works.
+- Esc in the terminal kills the hook (SIGTERM) and sends `Interrupt`. **"Yes" doesn't kill it**: it was still waiting after
+  the turn had ended.
+- A late answer is ignored: a `deny` didn't stop the approved tool, and an `allow` with a rule saved no rule.
+- Returning an `addRules` suggestion in `updatedPermissions` saved it to `.claude/settings.local.json`, and the same command
+  then ran without asking.
+- Suggestions: `curl …` got `addRules` (the exact command, `localSettings`). `touch` got `addDirectories` and
+  `setMode: acceptEdits`. `Write` got only `setMode: acceptEdits`.
+- Two parallel tool calls prompt one at a time: the second `PreToolUse` comes after the first tool is done.
+- `PostToolUse` carries the same `tool_input` as its `PermissionRequest`.
+
 ### 3.5 Jumping back to the right terminal, app or tab
 
 - *notchi*:
@@ -703,7 +718,7 @@ Each milestone is reviewed before the next begins. Every one ends with something
 | M6 | Done ([plan](../.claude/plans/2026-12-18-m6-notch-ui.md)) | **Notch UI.** `NSPanel` overlay with a collapsed indicator (count and color of sessions needing you), expanded list on hover or click, click-through elsewhere, no-notch pill, display picker, rebuild on screen changes. The menu bar item stays. | Works on the built-in display, on an external display and with the lid closed. | AppKit windows, levels, hit-testing, tracking areas, SwiftUI animation |
 | M7 | Done ([plan](../.claude/plans/2026-12-19-m7-alerts.md)) | **Alerts.** Sounds with suppression rules, optional system notifications (`UNUserNotificationCenter`), per-agent toggles. | One chime per attention event, none when you're already looking at that terminal. | User Notifications framework, `NSWorkspace` frontmost-app checks |
 | M8 | Done ([plan](../.claude/plans/2026-12-19-m8-jump-back.md)) | **Jump back.** Activate the host app for both agents. Tab-level for Terminal (AppleScript by TTY). Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
-| M9 | Not started | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
+| M9 | In progress ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
 | M10 | Not started | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
 | Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
 
