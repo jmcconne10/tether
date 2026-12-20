@@ -39,8 +39,10 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             attention = .init(reason: reason, message: fields["message"]?.stringValue, confidence: .reported)
         case "Stop":
             kind = .turnFinished
-            // Background tasks still running: the turn is done but the work isn't, so don't alert yet.
-            if case .array(let tasks) = fields["background_tasks"], !tasks.isEmpty {
+            // A subagent still running: the turn is done but the work isn't, so don't alert yet. A background command
+            // (type "shell") doesn't count: it's often a server or watcher that never ends, which would hide the finish
+            // for good (seen 2026-12-19). A task of an unknown type counts as work.
+            if case .array(let tasks) = fields["background_tasks"], tasks.contains(where: { !Self.isShell($0) }) {
                 outcome = .init(backgroundWork: true)
             }
         case "StopFailure":
@@ -83,6 +85,10 @@ public struct ClaudeCodeAdapter: AgentAdapter {
             host: envelope.host,
             raw: envelope.payload
         )
+    }
+
+    private static func isShell(_ task: JSONValue) -> Bool {
+        if case .object(let fields) = task { fields["type"]?.stringValue == "shell" } else { false }
     }
 
     /// `claude -p` / `claude --print` runs once and exits; nobody is watching it, so it must never alert

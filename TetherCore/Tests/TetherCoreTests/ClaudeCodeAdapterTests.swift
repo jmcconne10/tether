@@ -174,4 +174,24 @@ import Testing
         #expect(event?.session.workspacePaths == ["/w/demo"])
         #expect(try normalize("Stop")?.session.workspacePaths == nil)
     }
+
+    // Task shapes captured from Claude Code on 2026-12-19 (docs/protocol.md §4).
+    @Test("A background command doesn't hold back the finish, because a server may never end; other work does", arguments: [
+        (["shell"], false), (["shell", "shell"], false), (["subagent"], true), (["shell", "subagent"], true),
+        (["something_new"], true),
+    ])
+    func backgroundTaskTypes(types: [String], background: Bool) throws {
+        var envelope = try Fixture.envelope("claude-code", "Stop")
+        guard case .object(var fields) = envelope.payload else { Issue.record("not an object"); return }
+        fields["background_tasks"] = .array(types.map {
+            .object(["id": .string("bt000000"), "type": .string($0), "status": .string("running"),
+                     "description": .string("Background work")])
+        })
+        envelope.payload = .object(fields)
+
+        let event = try #require(adapter.normalize(envelope, id: eventID, now: now))
+        #expect(event.kind == .turnFinished)
+        #expect((event.outcome?.backgroundWork == true) == background)
+        #expect(Session(first: event).state == (background ? .working : .finished(error: nil)))
+    }
 }

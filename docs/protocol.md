@@ -223,7 +223,7 @@ root as seen marks its subagents too.
 | `PermissionRequest` | `attention.permission`. From M9, interactive sessions also get a `request` (blocking; reply rendered as `hookSpecificOutput.decision`) |
 | `Notification` `permission_prompt` | `attention.permission` (same state as `PermissionRequest`, so no "pending" tracking is needed) |
 | `Notification` `idle_prompt` / `agent_needs_input` / `elicitation_dialog` | `attention.input` |
-| `Stop` | `turn.finished` (`background_work` from `background_tasks`) |
+| `Stop` | `turn.finished` (`background_work` if `background_tasks` has anything but `shell` tasks) |
 | `StopFailure` | `turn.failed` |
 | `Interrupt` | `turn.interrupted` |
 | `SubagentStart` / `SubagentStop` | **ignored** (see below) |
@@ -249,7 +249,11 @@ Claude notes, from recorded payloads (Claude Code 2.1.345, Dec 2026):
   doesn't let that tool-less notification turn it into *needs permission*.
 - `Interrupt` (Esc) carries `source: "user"`, `reason: "stop"`, `via: "terminal"`.
 - `PostToolUseFailure` carries `error` and `is_interrupt`.
-- `Stop` carries `background_tasks` (an array); a non-empty array sets `outcome.background_work`.
+- `Stop` carries `background_tasks`, an array of `{id, type, status, description, …}`. Types seen: `shell` (a background
+  command) and `subagent`. A `subagent`, or a type Tether doesn't know, sets `outcome.background_work`. A `shell` task
+  doesn't: it's often a server or watcher that never ends, and the session would show *working* for good (found
+  2026-12-19). When a background task ends, Claude starts another turn by itself and sends another `Stop`, so a long
+  background command can alert twice.
 - `StopFailure` (API errors) hasn't been observed; its fixture is built from the hooks docs.
 
 **Antigravity → TetherEvent** *(validated in the M4 spike, Dec 2026: App 2.41.3, IDE 2.10.0, CLI 1.6.0; fixtures in
