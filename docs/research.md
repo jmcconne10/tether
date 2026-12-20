@@ -315,6 +315,8 @@ Details:
 - **`UNUserNotificationCenter.add` succeeding doesn't mean the user sees anything.** With Tether's notifications off in
   System Settings, macOS accepted each one without an error and showed nothing. Check `notificationSettings()` instead.
   In the log, NotificationCenter's `canDisplayWhileCenterIsClosed` was `false` for those and `true` once allowed.
+- A macOS Focus holds back Tether's banners but not its sounds: with Do Not Disturb on, macOS logged "muted by DND
+  suppression" for the notification while the `NSSound` still played.
 - After a refusal, `requestAuthorization` fails at once and macOS doesn't prompt again, so only System Settings helps.
 
 ### 3.7 Project structure, dependencies, macOS version, sandboxing
