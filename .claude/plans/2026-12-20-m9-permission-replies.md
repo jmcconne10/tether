@@ -168,6 +168,8 @@ None before starting. Step 1 can raise one (the hidden prompt).
 
 - Check 11 passes (2026-12-20). **Step 6 is complete: all 11 manual checks pass.** Next: step 7 (doc touch-ups), then
   `/milestone-wrap`.
+- Step 7 done (2026-12-20): research §3.4 records the VS Code panel result. No other doc changes came out of the checks.
+  Next: `/milestone-wrap`.
 
 ## Resume here (written 2026-12-20, mid step 6)
 

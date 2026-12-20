@@ -289,6 +289,8 @@ Details:
   `setMode: acceptEdits`. `Write` got only `setMode: acceptEdits`.
 - Two parallel tool calls prompt one at a time: the second `PreToolUse` comes after the first tool is done.
 - `PostToolUse` carries the same `tool_input` as its `PermissionRequest`.
+- The **VS Code extension's Claude panel** (in its "manual" mode) behaves the same way: it runs the hook while showing its own
+  prompt, and an `allow` from the hook runs the tool and removes that prompt (M9 check 10).
 
 ### 3.5 Jumping back to the right terminal, app or tab
 
