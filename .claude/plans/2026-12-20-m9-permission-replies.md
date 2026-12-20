@@ -152,4 +152,43 @@ None before starting. Step 1 can raise one (the hidden prompt).
   (`--wait`, 600 s); "Yes" in the terminal released the helper as the tool finished; quitting Tether released it at once.
 - Docs written: protocol §1 to §4, research §3.4, ADR 0006, README.
 - Step 6 in progress: checks 1 to 4, 6 and 7 (owner) and 5 (scripted) pass.
-- **Next:** manual checks 8 to 11. Start test sessions with `claude --permission-mode default`. Then step 7 and `/milestone-wrap`.
+- Check 8 started, not passed. The first try went into the check 7 session, which was still in plan mode, so there was no
+  card (a plan approval). On the second try the owner saw all 30 lines and a grey Allow Once, most likely the terminal's
+  prompt rather than the notch box. A test window (outside the repo) built from the real `NotchView` and `PermissionCard`
+  with that exact command looked right: about 10 lines, "Scroll to read it all", Allow Once grey until the bottom, then
+  enabled. That window scrolled from code, so **real trackpad scrolling in the notch panel is unconfirmed**.
+
+## Resume here (written 2026-12-20, mid step 6)
+
+**Where things are:** steps 1 to 5 are done and committed on `m9-permission-replies` (not pushed, not merged); 257 logic tests
+pass, and the app builds. Tether on the owner's Mac runs this branch's Debug build, and its `PermissionRequest` hook in
+`~/.claude/settings.json` already has `--wait` and a 600 s timeout. Manual checks 1 to 7 pass. The table above is the record.
+
+**Next: finish check 8.** Ask the owner to:
+1. In Terminal, start `claude --permission-mode default` (a session in plan mode gives a plan approval, which has no buttons).
+2. Send `Run one bash command that uses a heredoc to write the numbers one to thirty as words, one per line, to probe8.txt`,
+   and leave the terminal prompt unanswered.
+3. Hover over the notch, put the pointer on the command text in the card (between "Bash" and the buttons), and scroll with
+   two fingers. Expected: the text moves, it ends with `thirty`, `EOF`, then the description, and Allow Once turns bright
+   green at the bottom.
+4. Click Allow Once: `probe8.txt` has 30 lines.
+
+If the text doesn't scroll, it's a bug in `Tether/Tether/Notch/PermissionCard.swift` (the panel never becomes key, and the
+card sits inside the list's own `ScrollView` in `NotchView.swift`). Answer within about 9 minutes, or Tether lets the
+request go (`PermissionReplies.timeout`).
+
+**Then checks 9, 10 and 11** (steps as given to the owner):
+- 9: send `Run exactly: touch probe9.txt`, hover and click where Allow Once appears as the list opens. Nothing is approved; a
+  second click after about a second works.
+- 10: in VS Code's Claude panel (not auto mode), `Run exactly: touch probe10.txt`, Allow Once in the notch. The file
+  appears and VS Code's own prompt goes away. Not yet measured: whether the panel runs the hook alongside its prompt the way
+  the terminal does.
+- 11: turn off "Approve from Notch" in the menu, send `Run exactly: touch probe11.txt`: the row needs permission with no
+  buttons, and Yes in the terminal works. Turn it back on.
+
+Record each result in the table and this Progress section, one commit each ("Record M9 … check"). After that: step 7 (any
+doc touch-ups from the checks), then `/milestone-wrap`. Cleanup for the owner: delete the `probe*` files, and the `curl`
+rule check 3 left in that project's `.claude/settings.local.json`.
+
+**Remember:** the owner wants one question per message and no stops between steps. Antigravity can't be answered from the notch
+(no approval hook), so none of the checks involve it.
