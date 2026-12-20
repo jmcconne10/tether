@@ -113,7 +113,7 @@ Use sessions in `default` permission mode: `auto` rarely prompts.
 | 3 | Always: the rule on the button is saved, and the same request doesn't ask again | Pass (2026-12-20, reported by the owner, in Terminal) |
 | 4 | Ignore the notch, answer in the terminal: works, and the buttons disappear | Pass (2026-12-20, reported by the owner, in Terminal) |
 | 5 | Quit Tether with a request open: the terminal prompt works, no error | Pass (2026-12-20, scripted real session: the helper left within 0.2 s of the quit, then "Yes" in the terminal ran the tool) |
-| 6 | Two sessions asking at once: each answer reaches the right one | |
+| 6 | Two sessions asking at once: each answer reaches the right one | Pass (2026-12-20, reported by the owner, in Terminal) |
 | 7 | A question and a plan approval: no buttons, the row still alerts and jumps | |
 | 8 | A long, multi-line command: readable in full | |
 | 9 | Open the list by hovering and click at once where Allow appears: nothing is approved | |
@@ -151,5 +151,5 @@ None before starting. Step 1 can raise one (the hidden prompt).
 - Checked with the real app and scripted Claude sessions: the launch repair changed only the `PermissionRequest` entry
   (`--wait`, 600 s); "Yes" in the terminal released the helper as the tool finished; quitting Tether released it at once.
 - Docs written: protocol §1 to §4, research §3.4, ADR 0006, README.
-- Step 6 in progress: checks 1 to 4 (owner) and 5 (scripted) pass.
-- **Next:** manual checks 6 to 11. Start test sessions with `claude --permission-mode default`. Then step 7 and `/milestone-wrap`.
+- Step 6 in progress: checks 1 to 4 and 6 (owner) and 5 (scripted) pass.
+- **Next:** manual checks 7 to 11. Start test sessions with `claude --permission-mode default`. Then step 7 and `/milestone-wrap`.
