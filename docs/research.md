@@ -291,6 +291,9 @@ Details:
 - `PostToolUse` carries the same `tool_input` as its `PermissionRequest`.
 - The **VS Code extension's Claude panel** (in its "manual" mode) behaves the same way: it runs the hook while showing its own
   prompt, and an `allow` from the hook runs the tool and removes that prompt (M9 check 10).
+- **Headless `claude -p`** in `default` mode with a command that needs approval returned in 7 s, refusing the command as it
+  does without hooks; Tether held nothing (M9 wrap, 2026-12-20). Whether `PermissionRequest` fires at all under `-p` wasn't
+  observed.
 
 ### 3.5 Jumping back to the right terminal, app or tab
 
@@ -720,7 +723,7 @@ Each milestone is reviewed before the next begins. Every one ends with something
 | M6 | Done ([plan](../.claude/plans/2026-12-18-m6-notch-ui.md)) | **Notch UI.** `NSPanel` overlay with a collapsed indicator (count and color of sessions needing you), expanded list on hover or click, click-through elsewhere, no-notch pill, display picker, rebuild on screen changes. The menu bar item stays. | Works on the built-in display, on an external display and with the lid closed. | AppKit windows, levels, hit-testing, tracking areas, SwiftUI animation |
 | M7 | Done ([plan](../.claude/plans/2026-12-19-m7-alerts.md)) | **Alerts.** Sounds with suppression rules, optional system notifications (`UNUserNotificationCenter`), per-agent toggles. | One chime per attention event, none when you're already looking at that terminal. | User Notifications framework, `NSWorkspace` frontmost-app checks |
 | M8 | Done ([plan](../.claude/plans/2026-12-19-m8-jump-back.md)) | **Jump back.** Activate the host app for both agents. Tab-level for Terminal (AppleScript by TTY). Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
-| M9 | In progress ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
+| M9 | Done ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
 | M10 | Not started | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
 | Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
 

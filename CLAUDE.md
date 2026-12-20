@@ -13,8 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M9 (Approve or deny from the notch) is in progress** on branch
-  `m9-permission-replies`; plan in `.claude/plans/2026-12-20-m9-permission-replies.md`. M8 is complete and in `main`.
+  without approval. Status: **M9 (Approve or deny from the notch) is complete** on branch
+  `m9-permission-replies` (not merged or pushed); see the Handoff in `.claude/plans/2026-12-20-m9-permission-replies.md`.
+  The next step is milestone M10 from `docs/research.md` §8.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
