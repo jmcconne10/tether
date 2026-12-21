@@ -12,10 +12,11 @@ EdDSA key and Tether's Developer ID certificate. Those values are baked into eve
 - **The feed and the update are both signed**: `SUPublicEDKey`, `SURequireSignedFeed`, `SUVerifyUpdateBeforeExtraction`
   and `SURequireFeedBundleIdentifier` are on.
 - **The Sparkle private key** is made once with Sparkle's `generate_keys` (it lands in the owner's login Keychain),
-  exported with `generate_keys -x` into the `SPARKLE_PRIVATE_KEY` GitHub secret and into the owner's password manager as a
-  secure note. No copy stays on disk, and none is ever committed.
-- **The Developer ID Application certificate** is exported as a `.p12` into the same password manager and into a GitHub
-  secret, for the same reason.
+  exported with `generate_keys -x` into the `SPARKLE_PRIVATE_KEY` GitHub secret and into the owner's password manager (Apple
+  Passwords) as a note. No copy stays on disk, and none is ever committed.
+- **The Developer ID Application certificate** is exported as a password-protected `.p12`. The file is kept apart from
+  its password (Apple's Passwords app can't hold files): the password in Passwords, with a note saying where the file is.
+  A copy also goes into a GitHub secret for CI.
 
 The two backups matter together. Sparkle lets an update change the EdDSA key *or* the Developer ID certificate, never
 both, and with `SUVerifyUpdateBeforeExtraction` only through a notarized, stapled, Developer ID–signed DMG, which is what
