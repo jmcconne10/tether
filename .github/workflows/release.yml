@@ -63,6 +63,23 @@ jobs:
             "build/release/Tether-$version.dmg" build/release/appcast.xml \
             --title "Tether $version" --generate-notes --verify-tag
 
+      - name: Update the Homebrew cask
+        env:
+          # Fine-grained token: Contents read/write on jmcconne10/homebrew-tap only (docs/releasing.md).
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          tap="$RUNNER_TEMP/homebrew-tap"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/jmcconne10/homebrew-tap.git" "$tap"
+          mkdir -p "$tap/Casks"
+          scripts/cask.sh "$version" "build/release/Tether-$version.dmg" > "$tap/Casks/tether.rb"
+          cd "$tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/tether.rb
+          git diff --cached --quiet || git commit -m "Tether $version"
+          git push origin HEAD
+
       - name: Remove the keychain and keys
         if: always()
         run: |
