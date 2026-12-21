@@ -10,6 +10,7 @@
 		35A40B0A30CF7D7D0063EB5A /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35A40B0930CF7D7D0063EB5A /* TetherCore */; };
 		35A40B0B30CF7D7D0063EB5A /* tether-hook in Embed Helper */ = {isa = PBXBuildFile; fileRef = 35A40B0130CF7D7D0063EB5A /* tether-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		35A40AD030CF7D7D0063EB5A /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35A40AD230CF7D7D0063EB5A /* TetherCore */; };
+		35A40C0130CF7D7D0063EB5A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 35A40C0330CF7D7D0063EB5A /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +69,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				35A40AD030CF7D7D0063EB5A /* TetherCore in Frameworks */,
+				35A40C0130CF7D7D0063EB5A /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,6 +139,7 @@
 			name = Tether;
 			packageProductDependencies = (
 				35A40AD230CF7D7D0063EB5A /* TetherCore */,
+				35A40C0330CF7D7D0063EB5A /* Sparkle */,
 			);
 			productName = Tether;
 			productReference = 35A40A9C30CF7D7C0063EB5A /* Tether.app */;
@@ -171,6 +174,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				35A40AD130CF7D7D0063EB5A /* XCLocalSwiftPackageReference "../TetherCore" */,
+				35A40C0230CF7D7D0063EB5A /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 35A40A9D30CF7D7C0063EB5A /* Products */;
@@ -392,6 +396,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Tether selects the Terminal tab of the session you click.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -429,6 +434,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Tether selects the Terminal tab of the session you click.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -488,6 +494,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		35A40C0230CF7D7D0063EB5A /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		35A40B0930CF7D7D0063EB5A /* TetherCore */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -496,6 +513,11 @@
 		35A40AD230CF7D7D0063EB5A /* TetherCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TetherCore;
+		};
+		35A40C0330CF7D7D0063EB5A /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 35A40C0230CF7D7D0063EB5A /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

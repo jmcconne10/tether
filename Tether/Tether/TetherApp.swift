@@ -83,6 +83,13 @@ private struct MenuContent: View {
             set: { appDelegate.setInferApprovalWaits($0) }))
         Toggle("Open at Login", isOn: Binding(get: { appDelegate.loginItem.isEnabled },
                                               set: { appDelegate.loginItem.setEnabled($0) }))
+        if appDelegate.updater.isAvailable {
+            Toggle("Check for Updates Automatically", isOn: Binding(
+                get: { appDelegate.updater.automaticallyChecks },
+                set: { appDelegate.updater.automaticallyChecks = $0 }))
+            Button("Check for Updates…") { appDelegate.updater.checkForUpdates() }
+                .disabled(!appDelegate.updater.canCheckForUpdates)
+        }
         Divider()
         Button("Mark All as Seen") { store.markAllSeen() }
             .disabled(!sessions.contains { $0.state.isFinished })

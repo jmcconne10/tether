@@ -9,9 +9,12 @@
 # Notarization credentials, one of:
 #   NOTARY_PROFILE=tether-notary                         a keychain profile from `notarytool store-credentials` (local)
 #   NOTARY_KEY_PATH, NOTARY_KEY_ID, NOTARY_ISSUER        an App Store Connect API key file and its IDs (CI)
+# Sparkle's private key (signs the update and the feed, ADR 0007): SPARKLE_PRIVATE_KEY (CI secret); without it,
+#   generate_appcast reads the key from the login Keychain (the owner's Mac).
 # Optional: SKIP_NOTARIZE=1 builds and signs but doesn't notarize (fast local check of everything else).
+#           DOWNLOAD_URL_PREFIX overrides where the appcast says the DMG is (local update tests, M10 plan step 5).
 #
-# Output: build/release/Tether-<version>.dmg (signed, notarized, stapled) and build/release/Tether.app.
+# Output in build/release/: Tether-<version>.dmg (signed, notarized, stapled), appcast.xml (signed), Tether.app.
 set -euo pipefail
 
 version=${1:?usage: scripts/release.sh <version> [build-number]}
@@ -19,6 +22,8 @@ build_number=${2:-1}
 root=${0:A:h:h}
 out="$root/build/release"
 project="$root/Tether/Tether.xcodeproj"
+# Outside $out so Sparkle isn't downloaded again on every run, and at a known path so its tools can be found.
+packages="$root/build/packages"
 identity="Developer ID Application"
 
 step() { print -P "%B==> $*%b"; }
@@ -54,7 +59,8 @@ rm -rf "$out" && mkdir -p "$out"
 
 step "Archive $version ($build_number)"
 xcodebuild -project "$project" -scheme Tether -configuration Release -destination 'generic/platform=macOS' \
-  -archivePath "$out/Tether.xcarchive" CURRENT_PROJECT_VERSION="$build_number" archive -quiet
+  -archivePath "$out/Tether.xcarchive" -clonedSourcePackagesDirPath "$packages" \
+  CURRENT_PROJECT_VERSION="$build_number" archive -quiet
 
 step "Export with Developer ID"
 xcodebuild -exportArchive -archivePath "$out/Tether.xcarchive" -exportPath "$out/export" \
@@ -64,7 +70,7 @@ mv "$out/export/Tether.app" "$app"
 
 step "Check signatures"
 codesign --verify --strict --deep "$app"
-for binary in "$app" "$app/Contents/Helpers/tether-hook"; do
+for binary in "$app" "$app/Contents/Helpers/tether-hook" "$app/Contents/Frameworks/Sparkle.framework"; do
   info=$(codesign -dvv "$binary" 2>&1)
   [[ "$info" == *"Authority=$identity"* ]] || fail "${binary:t} isn't signed with $identity"
   [[ "$info" == *"flags=0x10000(runtime)"* ]] || fail "${binary:t} doesn't have the hardened runtime"
@@ -86,7 +92,9 @@ staging="$out/dmg"
 mkdir -p "$staging"
 ditto "$app" "$staging/Tether.app"
 ln -s /Applications "$staging/Applications"
-hdiutil create -volname Tether -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg" -quiet
+# The version in the volume name: a plain "Tether" failed with "Operation not permitted" on the owner's Mac after
+# Tether had been run from /Volumes/Tether/ once (seen in M10), and versioned installer names are common anyway.
+hdiutil create -volname "Tether $version" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg" -quiet
 rm -rf "$staging"
 codesign --sign "$identity" --timestamp "$dmg"
 
@@ -99,6 +107,28 @@ if [[ -z "${SKIP_NOTARIZE:-}" ]]; then
   spctl -a -vv "$app" 2>&1
   spctl -a -vv -t open --context context:primary-signature "$dmg" 2>&1
 fi
+
+step "Appcast"
+# One item per feed (ADR 0007): each release's appcast.xml is uploaded next to its DMG, and installed copies read the
+# latest release's. generate_appcast signs the DMG and the feed with Sparkle's key.
+sparkle_bin="$packages/artifacts/sparkle/Sparkle/bin"
+feed="$out/feed"
+mkdir -p "$feed"
+cp "$dmg" "$feed/"
+appcast_args=(
+  --download-url-prefix "${DOWNLOAD_URL_PREFIX:-https://github.com/jmcconne10/tether/releases/download/v$version/}"
+  --full-release-notes-url "https://github.com/jmcconne10/tether/releases/tag/v$version"
+  --link "https://github.com/jmcconne10/tether"
+  --maximum-versions 1
+  -o "$out/appcast.xml"
+)
+if [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]]; then
+  print -rn -- "$SPARKLE_PRIVATE_KEY" | "$sparkle_bin/generate_appcast" --ed-key-file - "${appcast_args[@]}" "$feed"
+else
+  "$sparkle_bin/generate_appcast" "${appcast_args[@]}" "$feed"
+fi
+grep -q 'sparkle:edSignature' "$out/appcast.xml" || fail "appcast.xml has no EdDSA signature for the DMG"
+rm -rf "$feed"
 
 rm -rf "$out/export" "$out/Tether.xcarchive"
 step "Done: $dmg"

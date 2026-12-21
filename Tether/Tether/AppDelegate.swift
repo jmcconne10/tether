@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var notch = NotchController(store: store, jumper: jumper, replies: replies)
     let settings = PermissionSettings()
     let loginItem = LoginItem()
+    let updater = Updater()
     /// Running from the DMG: hooks are left alone until Tether is moved (M10 plan, key decision 10).
     private(set) var mustMove = false
     private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
@@ -76,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         mustMove = gate == .moveToApplications
         if gate.mayTouchHooks { loginItem.setUpOnFirstLaunch() }
+        updater.start()
 
         // The helper ships inside the app. Hooks point at wherever this copy of the app is, and a later launch
         // from a new location repairs them (HookInstaller.launch).
