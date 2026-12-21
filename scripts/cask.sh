@@ -26,7 +26,7 @@ cask "tether" do
 
   # Sparkle updates the app itself, so \`brew upgrade\` leaves it alone.
   auto_updates true
-  depends_on macos: ">= :tahoe"
+  depends_on macos: :tahoe
 
   app "Tether.app"
 
