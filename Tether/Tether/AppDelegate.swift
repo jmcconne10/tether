@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var replies = PermissionReplies(store: store) { [pipeline] in pipeline.reply($0, to: $1) }
     private(set) lazy var notch = NotchController(store: store, jumper: jumper, replies: replies)
     let settings = PermissionSettings()
+    let loginItem = LoginItem()
+    /// Running from the DMG: hooks are left alone until Tether is moved (M10 plan, key decision 10).
+    private(set) var mustMove = false
     private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
@@ -53,20 +56,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         })
+        var anotherCopyIsRunning = false
         do {
             try listener.start()
             self.listener = listener
         } catch {
+            anotherCopyIsRunning = error as? SocketListener.StartError == .alreadyRunning
             store.reportListenerFailure(error)
         }
+
+        // Before any hook work: a second copy or a copy on the DMG would point the hooks somewhere that doesn't answer
+        // (M10 plan, key decisions 10 and 12).
+        let gate = LaunchGate.decide(bundlePath: Bundle.main.bundleURL.path,
+                                     volumeIsReadOnly: LaunchLocation.volumeIsReadOnly(),
+                                     anotherCopyIsRunning: anotherCopyIsRunning)
+        if gate == .quitAlreadyRunning {
+            LaunchLocation.quitAlreadyRunning()
+            return
+        }
+        mustMove = gate == .moveToApplications
+        if gate.mayTouchHooks { loginItem.setUpOnFirstLaunch() }
 
         // The helper ships inside the app. Hooks point at wherever this copy of the app is, and a later launch
         // from a new location repairs them (HookInstaller.launch).
         let helper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/tether-hook").path
         let supportDir = SupportPaths.supportFolder()
-        if FileManager.default.isExecutableFile(atPath: helper) {
+        if !gate.mayTouchHooks {
+            // Running from the DMG: the hooks keep whatever they had. The move is offered once launch is done.
+        } else if FileManager.default.isExecutableFile(atPath: helper) {
             for hooks in [claudeHooks, antigravityHooks] {
-                hooks.onAutoInstall = { [notice] change, hooks in notice.show(change, hooks: hooks) }
+                hooks.onAutoInstall = { [notice, loginItem] change, hooks in notice.show(change, hooks: hooks, loginItem: loginItem) }
             }
             claudeHooks.start {
                 let discovery = await ClaudeEnvironment.discover()
@@ -92,8 +111,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.replies.sweep()
                 await self?.alerts.refreshPermission()
                 await self?.jumper.refreshPermission()
+                self?.loginItem.refresh()
             }
         }
+
+        if mustMove {
+            // After launch, so the alert isn't shown from inside applicationDidFinishLaunching's run loop pass.
+            DispatchQueue.main.async { [weak self] in self?.offerMove() }
+        }
+    }
+
+    func offerMove() {
+        LaunchLocation.offerMove { [weak self] in self?.listener?.stop() }
     }
 
     /// Turning it off also lets go of every hook that's waiting.

@@ -55,8 +55,13 @@ private struct MenuContent: View {
             Text(problem)
         }
         Divider()
-        AgentHooksSection(hooks: appDelegate.claudeHooks)
-        AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        if appDelegate.mustMove {
+            Text("Tether is running from the disk image")
+            Button("Move to Applications…") { appDelegate.offerMove() }
+        } else {
+            AgentHooksSection(hooks: appDelegate.claudeHooks)
+            AgentHooksSection(hooks: appDelegate.antigravityHooks)
+        }
         AlertsMenu(alerts: appDelegate.alerts)
         // Here, not inside the submenu: the owner turned notifications on, macOS refused, and the note went unseen.
         if appDelegate.alerts.notificationsBlocked {
@@ -76,6 +81,8 @@ private struct MenuContent: View {
         Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
             get: { store.inferApprovalWaits },
             set: { appDelegate.setInferApprovalWaits($0) }))
+        Toggle("Open at Login", isOn: Binding(get: { appDelegate.loginItem.isEnabled },
+                                              set: { appDelegate.loginItem.setEnabled($0) }))
         Divider()
         Button("Mark All as Seen") { store.markAllSeen() }
             .disabled(!sessions.contains { $0.state.isFinished })
