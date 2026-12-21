@@ -66,4 +66,26 @@ import Testing
         store.apply(event(.turnStarted, "w"))
         #expect(NotchSummary(rows: store.sortedSessions).isWorking)
     }
+
+    // Wings beside the notch cover menu titles in apps with long menus (seen in Xcode, 2026-12-21), so they show only for
+    // a moment when something new needs the user, then shrink to a bar under the notch.
+
+    func summary(_ count: Int, _ top: SessionState?) -> NotchSummary {
+        NotchSummary(needsYouCount: count, topState: top, topIsGuess: false, isWorking: false)
+    }
+
+    @Test("A first alert, one more alert, or a more urgent one is news")
+    func newAlerts() {
+        #expect(summary(1, .finished(error: nil)).announcesNewAlert(after: summary(0, nil)))
+        #expect(summary(2, .finished(error: nil)).announcesNewAlert(after: summary(1, .finished(error: nil))))
+        #expect(summary(1, .needsPermission).announcesNewAlert(after: summary(1, .finished(error: nil))))
+    }
+
+    @Test("Nothing new, fewer alerts, a calmer top state, or no alert at all isn't news")
+    func notNews() {
+        #expect(!summary(1, .finished(error: nil)).announcesNewAlert(after: summary(1, .finished(error: nil))))
+        #expect(!summary(1, .finished(error: nil)).announcesNewAlert(after: summary(2, .needsPermission)))
+        #expect(!summary(1, .finished(error: nil)).announcesNewAlert(after: summary(1, .needsInput)))
+        #expect(!summary(0, nil).announcesNewAlert(after: summary(1, .finished(error: nil))))
+    }
 }
