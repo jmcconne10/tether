@@ -1,0 +1,22 @@
+# Logic tests and an app build on every push and pull request (M10 done-when 7). No secrets: the build isn't signed.
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Logic tests
+        run: swift test --package-path TetherCore
+      - name: Build the app (Debug, unsigned)
+        run: >
+          xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -configuration Debug
+          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build -quiet

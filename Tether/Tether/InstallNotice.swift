@@ -10,9 +10,9 @@ final class InstallNoticeController {
     /// One window per agent: on a first launch both Claude Code and Antigravity may be installed at once.
     private var windows: [String: NSWindow] = [:]
 
-    func show(_ change: HookInstaller.Change, hooks: AgentHooks) {
+    func show(_ change: HookInstaller.Change, hooks: AgentHooks, loginItem: LoginItem) {
         let name = hooks.displayName
-        let view = InstallNoticeView(change: change, hooks: hooks) { [weak self] in self?.close(name) }
+        let view = InstallNoticeView(change: change, hooks: hooks, loginItem: loginItem) { [weak self] in self?.close(name) }
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Tether"
         window.contentView = NSHostingView(rootView: view)
@@ -40,6 +40,7 @@ final class InstallNoticeController {
 private struct InstallNoticeView: View {
     let change: HookInstaller.Change
     let hooks: AgentHooks
+    let loginItem: LoginItem
     let close: () -> Void
     @State private var undoing = false
 
@@ -58,7 +59,9 @@ private struct InstallNoticeView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if case .problem(let message) = hooks.status {
+            // M10 plan, key decision 11: on by default, and the first-launch notice is where the user sees that.
+            Toggle("Open Tether at login", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.setEnabled($0) }))
+                        if case .problem(let message) = hooks.status {
                 Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             HStack {

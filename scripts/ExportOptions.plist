@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Used by scripts/release.sh: export a Developer ID build (outside the App Store), signed manually so CI needs no
+     Apple account login, only the certificate. Notarization is a separate step (notarytool), not Xcode's upload. -->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>developer-id</string>
+	<key>signingStyle</key>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Developer ID Application</string>
+	<key>teamID</key>
+	<string>UZ9VUG645J</string>
+	<key>destination</key>
+	<string>export</string>
+</dict>
+</plist>

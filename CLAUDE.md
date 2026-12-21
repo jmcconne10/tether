@@ -13,9 +13,9 @@ as equally important as Claude Code, not as an afterthought.
 - **Within an approved milestone plan, work through the steps without stopping.** Pause only when the
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
-  without approval. Status: **M9 (Approve or deny from the notch) is complete** on branch
-  `m9-permission-replies` (not merged or pushed); see the Handoff in `.claude/plans/2026-12-20-m9-permission-replies.md`.
-  The next step is milestone M10 from `docs/research.md` §8.
+  without approval. Status: **M1–M10 are done** (M10 shipped Tether 0.1.1: signed, notarized, Sparkle updates, Homebrew tap).
+  No next milestone is planned yet: pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
+  in `.claude/plans/2026-12-20-m10-ship-it.md`, and add it to the table before starting.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
 - Begin each session with `/milestone-start`: it reads the Status column of the `docs/research.md` §8 table and
@@ -199,7 +199,7 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
   `~/.claude` and `~/.gemini` and inspect processes. Distribute it with Developer ID signing, the hardened
   runtime, notarization, a DMG and a Homebrew cask. The owner has an Apple Developer Program membership.
   There's no Mac App Store build.
-- **Dependencies:** none, apart from Sparkle (for auto-updates, added in a later milestone). Use
+- **Dependencies:** none, apart from Sparkle 2 (auto-updates, added in M10). Use
   BSD sockets (chosen in M1: the peer-UID check needs the raw socket) and Foundation JSON. Ask before
   adding any package.
 - **Privacy:** no analytics or telemetry, and no network calls except Sparkle update checks. Never log
@@ -239,5 +239,7 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
 - **Record a new agent's payloads:** a hook command ending in `tether-hook <agent> --record --event <name>` writes each
   payload to `~/Library/Application Support/Tether/recordings/<agent>/<ms>-<pid>-<event>.json` (no app needed). Raw
   recordings hold prompts: scrub before copying into `Fixtures/` (M4 plan, step 5).
+- **Release:** bump `MARKETING_VERSION`, push, then tag `vX.Y.Z`; GitHub Actions builds, notarizes and publishes the DMG,
+  the signed `appcast.xml` and the Homebrew cask. Secrets, local runs and key loss: `docs/releasing.md`.
 - **Debug log:** `/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.jmcconne10.tether"'`
   (use the full path: in zsh, `log` is a shell builtin).

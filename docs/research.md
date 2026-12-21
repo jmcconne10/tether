@@ -403,8 +403,29 @@ Background:
 - **Sparkle** is the standard open-source auto-update framework for apps distributed outside the App Store. The app
   reads an `appcast.xml` feed (`SUFeedURL` in Info.plist) and verifies downloads against an embedded public key
   (`SUPublicEDKey`). notchi sets `SURequireSignedFeed` and `SUVerifyUpdateBeforeExtraction`, both good hardening.
+- **Sparkle key loss and rotation** (sparkle-project.org/documentation, checked 2026-12-20): for a Developer ID–signed
+  app with `SUPublicEDKey`, an update may change the EdDSA key *or* the Apple signing certificate, not both. With
+  `SUVerifyUpdateBeforeExtraction`, changing the EdDSA key needs a notarized, stapled, Developer ID–signed DMG.
+  `generate_keys` keeps the private key in the login Keychain (erased with it); `-x <file>` exports and `-f <file>`
+  imports. Signed feeds need `SUVerifyUpdateBeforeExtraction`; `SURequireFeedBundleIdentifier` is recommended (2.11+).
 - **Distribution:** DMG on GitHub Releases for both. Neither repo contains a Homebrew cask. A cask is a small Ruby
   file in the user's or Homebrew's tap pointing at the DMG URL and SHA-256.
+- **Learned shipping Tether 0.1 (M10, verified 2026-12-21):**
+  - Only the Apple account holder can create a Developer ID certificate, and Xcode's "+" button fails for anyone else:
+    make a CSR in Keychain Access and create it on developer.apple.com. Back it up as a `.p12` (a `.cer` is only the
+    public half).
+  - GitHub's `macos-26` runner is GA with Xcode 26. A full release (archive, two notarizations, DMG, appcast) takes
+    ~3 min, but jobs can sit queued for macOS arm64 capacity; one test run was dropped after 15 min unassigned.
+  - GitHub Actions rejects a workflow whose job-level `env` uses the `runner` context; use `$RUNNER_TEMP` in steps.
+    `actions/checkout@v4` warns about Node 20; v5 doesn't.
+  - `hdiutil create -volname X` fails with "Operation not permitted" if `/Volumes/X` was used recently; Tether names
+    the volume "Tether <version>".
+  - Sparkle's `generate_appcast` signs both the feed and the DMG; with `SURequireSignedFeed` a tampered DMG is refused
+    ("improperly signed") and the old version stays. A background app needs
+    `supportsGentleScheduledUpdateReminders`, or Sparkle warns.
+  - Homebrew (Dec 2026) deprecates `depends_on macos: ">= :tahoe"`; write `depends_on macos: :tahoe`. `brew audit`
+    refuses to run with Command Line Tools older than it expects.
+  - `/Applications` is shared by all accounts, so a Sparkle update from one account replaces the app for all of them.
 
 ---
 
@@ -724,7 +745,7 @@ Each milestone is reviewed before the next begins. Every one ends with something
 | M7 | Done ([plan](../.claude/plans/2026-12-19-m7-alerts.md)) | **Alerts.** Sounds with suppression rules, optional system notifications (`UNUserNotificationCenter`), per-agent toggles. | One chime per attention event, none when you're already looking at that terminal. | User Notifications framework, `NSWorkspace` frontmost-app checks |
 | M8 | Done ([plan](../.claude/plans/2026-12-19-m8-jump-back.md)) | **Jump back.** Activate the host app for both agents. Tab-level for Terminal (AppleScript by TTY). Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
 | M9 | Done ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
-| M10 | Not started | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
+| M10 | Done ([plan](../.claude/plans/2026-12-20-m10-ship-it.md)) | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
 | Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
 
 **M1 in detail** (the first thing we'll build after your review):

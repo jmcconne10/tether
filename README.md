@@ -3,15 +3,36 @@
 A macOS app that lives in the MacBook notch and tells you when an AI coding agent needs you: when it's
 waiting for input, asking for permission, or finished. It supports Claude Code and Google Antigravity.
 
-> **Status: early development.** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
+> **Status: first release (0.1).** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
 > when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
-> Clicking a session takes you to it. You can approve or deny Claude Code's permission requests from the notch. See
-> [docs/research.md §8](docs/research.md#8-mvp-plan-small-milestones).
+> Clicking a session takes you to it. You can approve or deny Claude Code's permission requests from the notch.
 
 Requires macOS 26 or later. MIT licensed.
 
-## Build and run
+## Install
+
+Download `Tether-<version>.dmg` from the [latest release](https://github.com/jmcconne10/tether/releases/latest), open
+it and drag Tether to Applications. Or with Homebrew:
+
+```sh
+brew install --cask jmcconne10/tap/tether
+```
+
+Tether has no Dock icon. Look for a circle in the menu bar. It opens at login (turn that off with **Open at Login** in
+the menu). If you open it straight from the disk image, it offers to move itself to Applications first and doesn't touch
+your agents' settings until it has.
+
+**Updates:** Tether checks for updates itself (it asks once whether to do this automatically) and installs them when you
+agree. **Check for Updates…** in the menu checks now. Updates are signed, and Tether refuses one whose signature doesn't
+match. With Homebrew, `brew upgrade` leaves Tether to update itself.
+
+**Uninstall:** choose **Uninstall Claude Code Hooks** and **Uninstall Antigravity Hooks** in the menu, quit Tether, then
+drag it to the Trash (or `brew uninstall --cask tether`; add `--zap` to also delete its settings). If you skip the first
+step, the hooks left behind do nothing once the app is gone. Tether's own files are in
+`~/Library/Application Support/Tether/`.
+
+## Build from source
 
 Open `Tether/Tether.xcodeproj` in Xcode and press ⌘R, or from the command line:
 
@@ -20,7 +41,7 @@ xcodebuild -project Tether/Tether.xcodeproj -scheme Tether -destination 'platfor
 swift test --package-path TetherCore     # logic tests
 ```
 
-Tether has no Dock icon. Look for a circle in the menu bar.
+Debug builds don't check for updates. Releases are built by GitHub Actions; see [docs/releasing.md](docs/releasing.md).
 
 ## Connect Claude Code
 
@@ -85,5 +106,6 @@ Click a session in the notch, the menu or its notification:
 
 ## Privacy
 
-Tether makes no network calls and collects no analytics. Hook payloads, which include your prompts, are
+Tether collects no analytics. Its only network calls are update checks to GitHub, which send no data about you
+beyond what any download does. Hook payloads, which include your prompts, are
 never logged above debug level.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged with the Info.plist Xcode generates (GENERATE_INFOPLIST_FILE). Only Sparkle's keys live here: build settings
+     can't express them. Kept outside the Tether/ source folder so Xcode doesn't also copy it as a resource.
+     Why each key: docs/adr/0007-update-feed-and-signing-keys.md. -->
+<plist version="1.0">
+<dict>
+	<key>SUFeedURL</key>
+	<string>https://github.com/jmcconne10/tether/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>4rTQAIlX65TMGSxqzLrLWa1+aBbcWq/qNCSDftRTxN8=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+</dict>
+</plist>
