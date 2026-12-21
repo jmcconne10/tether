@@ -410,6 +410,22 @@ Background:
   imports. Signed feeds need `SUVerifyUpdateBeforeExtraction`; `SURequireFeedBundleIdentifier` is recommended (2.11+).
 - **Distribution:** DMG on GitHub Releases for both. Neither repo contains a Homebrew cask. A cask is a small Ruby
   file in the user's or Homebrew's tap pointing at the DMG URL and SHA-256.
+- **Learned shipping Tether 0.1 (M10, verified 2026-12-21):**
+  - Only the Apple account holder can create a Developer ID certificate, and Xcode's "+" button fails for anyone else:
+    make a CSR in Keychain Access and create it on developer.apple.com. Back it up as a `.p12` (a `.cer` is only the
+    public half).
+  - GitHub's `macos-26` runner is GA with Xcode 26. A full release (archive, two notarizations, DMG, appcast) takes
+    ~3 min, but jobs can sit queued for macOS arm64 capacity; one test run was dropped after 15 min unassigned.
+  - GitHub Actions rejects a workflow whose job-level `env` uses the `runner` context; use `$RUNNER_TEMP` in steps.
+    `actions/checkout@v4` warns about Node 20; v5 doesn't.
+  - `hdiutil create -volname X` fails with "Operation not permitted" if `/Volumes/X` was used recently; Tether names
+    the volume "Tether <version>".
+  - Sparkle's `generate_appcast` signs both the feed and the DMG; with `SURequireSignedFeed` a tampered DMG is refused
+    ("improperly signed") and the old version stays. A background app needs
+    `supportsGentleScheduledUpdateReminders`, or Sparkle warns.
+  - Homebrew (Dec 2026) deprecates `depends_on macos: ">= :tahoe"`; write `depends_on macos: :tahoe`. `brew audit`
+    refuses to run with Command Line Tools older than it expects.
+  - `/Applications` is shared by all accounts, so a Sparkle update from one account replaces the app for all of them.
 
 ---
 
