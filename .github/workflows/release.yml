@@ -17,8 +17,6 @@ concurrency:
 jobs:
   release:
     runs-on: macos-26
-    env:
-      KEYCHAIN: ${{ runner.temp }}/release.keychain-db
     steps:
       - uses: actions/checkout@v4
 
@@ -29,15 +27,15 @@ jobs:
         run: |
           keychain_password=$(uuidgen)
           printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$keychain_password" "$KEYCHAIN"
-          security set-keychain-settings -lut 3600 "$KEYCHAIN"
-          security unlock-keychain -p "$keychain_password" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          security create-keychain -p "$keychain_password" "$RUNNER_TEMP/release.keychain-db"
+          security set-keychain-settings -lut 3600 "$RUNNER_TEMP/release.keychain-db"
+          security unlock-keychain -p "$keychain_password" "$RUNNER_TEMP/release.keychain-db"
+          security import "$RUNNER_TEMP/cert.p12" -k "$RUNNER_TEMP/release.keychain-db" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
           # Lets codesign use the key without a prompt nobody could answer.
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$KEYCHAIN" > /dev/null
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$RUNNER_TEMP/release.keychain-db" > /dev/null
+          security list-keychains -d user -s "$RUNNER_TEMP/release.keychain-db" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/cert.p12"
-          security find-identity -v -p codesigning "$KEYCHAIN"
+          security find-identity -v -p codesigning "$RUNNER_TEMP/release.keychain-db"
 
       - name: Install the notarization key
         env:
@@ -83,5 +81,5 @@ jobs:
       - name: Remove the keychain and keys
         if: always()
         run: |
-          security delete-keychain "$KEYCHAIN" || true
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -f "$RUNNER_TEMP/notary.p8"
