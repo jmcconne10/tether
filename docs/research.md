@@ -425,7 +425,10 @@ Background:
     `supportsGentleScheduledUpdateReminders`, or Sparkle warns.
   - Homebrew (Dec 2026) deprecates `depends_on macos: ">= :tahoe"`; write `depends_on macos: :tahoe`. `brew audit`
     refuses to run with Command Line Tools older than it expects.
-  - `/Applications` is shared by all accounts, so a Sparkle update from one account replaces the app for all of them.
+  - `/Applications` is shared by all accounts, so a Sparkle update from one account replaces the app for all of them. If
+    another account owns the app, Sparkle asks for an admin password first.
+  - Sparkle installs only once the app quits. Until **Install and Relaunch** is clicked, the old version stays on disk even
+    though the update is downloaded and authorized; if the updater's session ends first, nothing is installed.
 
 ---
 
