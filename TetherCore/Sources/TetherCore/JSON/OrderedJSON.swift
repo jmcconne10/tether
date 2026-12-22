@@ -31,9 +31,11 @@ public enum OrderedJSONError: Error, Equatable {
 
 extension OrderedJSON {
     /// Parses strict JSON (RFC 8259). Throws on anything else, including comments and trailing commas,
-    /// because the installer must refuse a file it can't read exactly (CLAUDE.md decision 6).
+    /// because the installer must refuse a file it can't read exactly (CLAUDE.md decision 6). Also throws on JSON nested
+    /// deeper than `JSONNesting.limit`, which could overflow the stack.
     public static func parse(_ text: String) throws -> OrderedJSON {
         var parser = Parser(bytes: Array(text.utf8))
+        guard !JSONNesting.exceeds(JSONNesting.limit, in: parser.bytes) else { throw OrderedJSONError.invalid(offset: 0) }
         parser.skipWhitespace()
         let value = try parser.parseValue()
         parser.skipWhitespace()
