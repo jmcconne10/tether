@@ -107,6 +107,20 @@ import Testing
         #expect(installer().record?.status == .declined)
     }
 
+    @Test("Uninstall with none of our hooks left in the file keeps it byte for byte, whatever its layout", arguments: [
+        #"{"model":"opus","hooks":{}}"#,       // valid, just not laid out like Claude Code's own files
+        #"{"model":"opus","hooks":"oops"}"#,   // a shape Tether doesn't edit
+    ])
+    func uninstallWithNothingToRemove(settings: String) throws {
+        try tmp.write(Self.original, to: "claude/settings.json")
+        _ = installer().launch()
+        try tmp.write(settings, to: "claude/settings.json")
+
+        try installer().uninstall()
+        #expect(tmp.read("claude/settings.json") == settings)
+        #expect(installer().record?.status == .declined)
+    }
+
     @Test("Installing by hand after a decline installs again")
     func manualInstallAfterDecline() throws {
         try tmp.write(Self.original, to: "claude/settings.json")
@@ -115,6 +129,42 @@ import Testing
         try installer().install()
         #expect(installer().record?.status == .installed)
         #expect(try tetherEventsOnDisk().count == ClaudeHookEvents.events(for: Self.latest).count)
+    }
+
+    // MARK: links whose target is missing
+
+    /// ~/.claude/settings.json as a dotfile manager sets it up: a link to a file in another folder.
+    func linkSettingsToDotfiles() throws {
+        try FileManager.default.createDirectory(atPath: tmp.path("claude"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: tmp.path("claude/settings.json"),
+                                                   withDestinationPath: tmp.path("dotfiles/settings.json"))
+    }
+
+    @Test("A link to a missing file is refused as a broken link, and nothing is created")
+    func brokenLinkRefused() throws {
+        try linkSettingsToDotfiles()
+        #expect(installer().launch() == .refused(.brokenLink))
+        #expect(tmp.read("dotfiles/settings.json") == nil)
+        #expect(installer().record == nil)
+    }
+
+    @Test("A link target that's missing at one launch isn't taken as the user removing the hooks", arguments: [false, true])
+    func missingTargetIsNotADecline(linkIsTheFolder: Bool) throws {
+        try tmp.write(Self.original, to: "dotfiles/settings.json")
+        if linkIsTheFolder {
+            try FileManager.default.createSymbolicLink(atPath: tmp.path("claude"), withDestinationPath: tmp.path("dotfiles"))
+        } else {
+            try linkSettingsToDotfiles()
+        }
+        _ = installer().launch()
+
+        try FileManager.default.moveItem(atPath: tmp.path("dotfiles"), toPath: tmp.path("unmounted"))
+        #expect(installer().launch() == .refused(.brokenLink))
+        #expect(throws: HookInstaller.Refusal.brokenLink) { try installer().uninstall() }
+        #expect(installer().record?.status == .installed)
+
+        try FileManager.default.moveItem(atPath: tmp.path("unmounted"), toPath: tmp.path("dotfiles"))
+        #expect(installer().launch() == .unchanged)
     }
 
     // MARK: later launches

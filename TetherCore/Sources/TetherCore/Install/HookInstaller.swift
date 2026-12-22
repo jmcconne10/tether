@@ -23,6 +23,9 @@ public struct HookInstaller: Sendable {
         case unexpectedShape(String)
         /// The agent (or something else) saved the file while we were working. Nothing was written.
         case changedSinceRead
+        /// The file, or a folder on the way to it, is a link whose target is missing (e.g. a dotfiles folder on a disk that
+        /// isn't mounted). Left untouched: the real file, and Tether's hooks in it, may come back.
+        case brokenLink
         case fileError(String)
     }
 
@@ -135,9 +138,12 @@ public struct HookInstaller: Sendable {
                 try restoreOriginal(previous, over: snapshot)
             } else {
                 var document = try parse(snapshot)
-                document.value = (try? format.removing(from: document.value)) ?? document.value
-                let data = document.data()
-                if data != snapshot.data { try write(data, over: snapshot) }
+                // A shape Tether won't edit can't hold its hooks, so there's nothing to remove. Compare values, not bytes:
+                // printing the file again would change its layout for nothing.
+                if let cleaned = try? format.removing(from: document.value), cleaned != document.value {
+                    document.value = cleaned
+                    try write(document.data(), over: snapshot)
+                }
             }
         }
         try state.setRecord(AgentInstallRecord(status: .declined, configPath: configPath,
@@ -164,6 +170,8 @@ public struct HookInstaller: Sendable {
     private func readConfig() throws -> FileSnapshot? {
         do {
             return try files.read(configPath)
+        } catch ConfigFileStore.Failure.brokenLink {
+            throw Refusal.brokenLink
         } catch {
             throw Refusal.fileError(error.localizedDescription)
         }
