@@ -27,4 +27,14 @@ public struct NotchSummary: Sendable, Equatable {
         topIsGuess = top != nil && needsYou.filter { $0.state == top }.allSatisfy(\.attentionIsInferred)
         isWorking = rows.contains { $0.state == .working }
     }
+
+    /// True when something new needs the user since `previous`: a first alert, one more, or a more urgent top state.
+    /// The notch shows its wings only for a moment then, because they cover menu titles in apps with long menus
+    /// (seen in Xcode, 2026-12-21).
+    public func announcesNewAlert(after previous: NotchSummary) -> Bool {
+        guard let top = topState else { return false }
+        guard let before = previous.topState else { return true }
+        return needsYouCount > previous.needsYouCount || top.urgency > before.urgency
+    }
 }
+
