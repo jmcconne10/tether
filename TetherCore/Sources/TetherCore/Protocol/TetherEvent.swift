@@ -78,21 +78,36 @@ public struct TetherEvent: Sendable, Equatable, Codable {
         public var expiresAt: Date?
         /// The whole request as text, with invisible characters escaped.
         public var detail: String
-        /// The rules `allow_always` would save, e.g. "Bash(npm test)", and where, e.g. "this project".
-        public var alwaysRules: [String]?
-        public var alwaysScope: String?
+        /// The rules `allow_always` would save, grouped by where, so the user can tell which ones apply everywhere.
+        public var always: [AlwaysRules]?
 
         public init(id: UUID, options: [PermissionDecision], expiresAt: Date? = nil, detail: String,
-                    alwaysRules: [String]? = nil, alwaysScope: String? = nil) {
+                    always: [AlwaysRules]? = nil) {
             self.id = id; self.options = options; self.expiresAt = expiresAt; self.detail = detail
-            self.alwaysRules = alwaysRules; self.alwaysScope = alwaysScope
+            self.always = always
+        }
+
+        /// Everything the user must have seen before answering: the request, then what Always would save.
+        public var reviewText: String {
+            ([detail] + (always ?? []).map { "“Always” allows, for \($0.scope):\n" + $0.rules.joined(separator: "\n") })
+                .joined(separator: "\n\n")
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, options, detail
+            case id, options, detail, always
             case expiresAt = "expires_at"
-            case alwaysRules = "always_rules"
-            case alwaysScope = "always_scope"
+        }
+    }
+
+    /// Rules that would all be saved in one place.
+    public struct AlwaysRules: Sendable, Equatable, Codable {
+        /// Where, in words, e.g. "this project".
+        public var scope: String
+        /// As the agent writes them, e.g. "Bash(npm test)".
+        public var rules: [String]
+
+        public init(scope: String, rules: [String]) {
+            self.scope = scope; self.rules = rules
         }
     }
 

@@ -97,8 +97,7 @@ struct PermissionCard: View {
 
     /// The request, then what Always would save, so both are read before either is allowed.
     private static func text(for request: TetherEvent.Request) -> String {
-        guard let rules = request.alwaysRules, let scope = request.alwaysScope else { return request.detail }
-        return request.detail + "\n\n“Always” allows, for \(scope):\n" + rules.joined(separator: "\n")
+        request.reviewText
     }
 }
 

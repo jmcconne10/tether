@@ -204,6 +204,24 @@ private func permissions(_ path: String) -> mode_t? {
         #expect(permissions(folder) == 0o700)
     }
 
+    @Test("The largest payload the helper sends gets through, not just small ones")
+    func largestPayloadArrives() async throws {
+        let path = makeSocketPath()
+        defer { removeFolder(of: path) }
+        let inbox = Inbox()
+        let listener = SocketListener(path: path) { inbox.add($0) }
+        try listener.start()
+        defer { listener.stop() }
+        let shell = #"{"a":""}"#
+        let payload = #"{"a":"\#(String(repeating: "x", count: HookHelper.maxPayloadBytes - shell.utf8.count))"}"#
+        let envelope = try #require(HookHelper.envelope(agent: "claude-code", payload: Data(payload.utf8),
+                                                        host: HostInfo(), receivedAt: Date()))
+
+        UnixSocketSender().send(envelope, toSocketAt: path)
+
+        #expect(await inbox.wait(for: 1).first?.utf8.count == envelope.count)
+    }
+
     @Test("Connections from the same user are allowed; other users, including root, are not")
     func onlySameUserIsAllowed() {
         #expect(isAllowedPeer(peerUID: 501, ownUID: 501))

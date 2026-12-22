@@ -18,14 +18,20 @@ public struct ConfigFileStore: Sendable {
         /// The file changed between our read and our write (e.g. Claude Code saved it). Nothing was written.
         case changedSinceRead
         case alreadyExists
+        /// The path, or a folder on the way to it, is a symlink whose target is missing.
+        case brokenLink
     }
 
     public init() {}
 
-    /// nil when there's no file at `path`.
+    /// nil when there's no file at `path`. Throws `brokenLink` if a symlink on the way there leads nowhere, because then the
+    /// file may only be out of reach.
     public func read(_ path: String) throws -> FileSnapshot? {
         let realPath = URL(filePath: path).resolvingSymlinksInPath().path
-        guard FileManager.default.fileExists(atPath: realPath) else { return nil }
+        guard FileManager.default.fileExists(atPath: realPath) else {
+            if Self.hasBrokenLink(path) { throw Failure.brokenLink }
+            return nil
+        }
         let data = try Data(contentsOf: URL(filePath: realPath))
         let attributes = try FileManager.default.attributesOfItem(atPath: realPath)
         let permissions = (attributes[.posixPermissions] as? Int) ?? 0o644
@@ -63,6 +69,18 @@ public struct ConfigFileStore: Sendable {
     public func delete(_ snapshot: FileSnapshot) throws {
         try checkUnchanged(snapshot)
         try posix(unlink(snapshot.realPath))
+    }
+
+    /// Checks `path` and each folder above it for a symlink whose target doesn't exist.
+    private static func hasBrokenLink(_ path: String) -> Bool {
+        var path = path
+        while path.count > 1 {
+            // fileExists follows links, so a link that "doesn't exist" is one with a missing target.
+            let isLink = (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
+            if isLink, !FileManager.default.fileExists(atPath: path) { return true }
+            path = (path as NSString).deletingLastPathComponent
+        }
+        return false
     }
 
     private func checkUnchanged(_ snapshot: FileSnapshot) throws {

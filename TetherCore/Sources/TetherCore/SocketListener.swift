@@ -27,8 +27,9 @@ public final class SocketListener: @unchecked Sendable {
     private var listenFD: Int32 = -1
     private var acceptSource: (any DispatchSourceRead)?
 
-    /// Hook payloads are small; a cap stops a misbehaving client from filling memory.
-    static let maxMessageBytes = 1 << 20
+    /// A cap stops a misbehaving client from filling memory. It's the helper's own payload cap plus room for the envelope,
+    /// so nothing the helper sends is dropped here.
+    static let maxMessageBytes = HookHelper.maxPayloadBytes + (256 << 10)
     /// How long a client may go silent before we give up on it, so one stuck client can't block the queue.
     static let readTimeoutSeconds = 2
     /// How long the app has to pick up a request before its hook is let go (a hung main thread must not hold an agent).

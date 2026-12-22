@@ -20,7 +20,7 @@ import Testing
 
             description: Create empty file made-by-claude.txt
             """)
-        #expect(request.alwaysRules == nil)
+        #expect(request.always == nil)
     }
 
     /// A PermissionRequest for `tool` with this input and these suggestions (JSON).
@@ -38,8 +38,36 @@ import Testing
     func suggestedRuleOffersAlways() throws {
         let request = try #require(try event("PermissionRequest-Bash-rule").request)
         #expect(request.options == [.allow, .allowAlways, .deny])
-        #expect(request.alwaysRules == ["Bash(curl -s -o /dev/null https://example.com)"])
-        #expect(request.alwaysScope == "this project")
+        #expect(request.always == [.init(scope: "this project", rules: ["Bash(curl -s -o /dev/null https://example.com)"])])
+    }
+
+    static func rule(_ content: String, _ destination: String) -> String {
+        #"{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"\#(content)"}],"behavior":"allow","destination":"\#(destination)"}"#
+    }
+
+    @Test("Rules saved in different places are shown under their own place")
+    func rulesGroupedByScope() throws {
+        let suggestions = [Self.rule("npm test", "localSettings"), Self.rule("ls", "userSettings"), Self.rule("pwd", "localSettings")]
+        let request = try #require(try custom(input: #"{"command":"ls"}"#,
+                                              suggestions: "[\(suggestions.joined(separator: ","))]").request)
+        #expect(request.reviewText == """
+            ls
+
+            “Always” allows, for this project:
+            Bash(npm test)
+            Bash(pwd)
+
+            “Always” allows, for all projects:
+            Bash(ls)
+            """)
+    }
+
+    @Test("Rules too long to review take Always away, but the request can still be answered")
+    func longRulesDropAlways() throws {
+        let long = String(repeating: "x", count: ClaudePermission.maxDetailLength)
+        let request = try #require(try custom(input: #"{"command":"ls"}"#, suggestions: "[\(Self.rule(long, "localSettings"))]").request)
+        #expect(request.options == [.allow, .deny])
+        #expect(request.always == nil)
     }
 
     @Test("A suggestion that denies, or that Tether can't describe, doesn't offer Always", arguments: [

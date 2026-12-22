@@ -20,6 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # test.yml doesn't run on tags, so without this a tag on an untested commit would ship.
+      - name: Logic tests
+        run: swift test --package-path TetherCore
+
       - name: Install the Developer ID certificate in a temporary keychain
         env:
           DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
@@ -83,3 +87,4 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -f "$RUNNER_TEMP/notary.p8"
+          rm -rf "$RUNNER_TEMP/homebrew-tap"  # its .git/config holds the tap token

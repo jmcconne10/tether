@@ -82,6 +82,7 @@ final class AgentHooks {
         case .malformed: "\(name) isn't valid JSON, so Tether left it untouched."
         case .unexpectedShape(let part): "\(name) has an unexpected \"\(part)\", so Tether left it untouched."
         case .changedSinceRead: "\(name) changed while Tether was editing it. Try again."
+        case .brokenLink: "\(name) is a link to something that isn't there, so Tether left it untouched."
         case .fileError(let message): "Couldn't update \(name): \(message)"
         }
     }

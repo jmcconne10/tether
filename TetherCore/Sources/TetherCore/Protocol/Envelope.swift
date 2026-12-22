@@ -110,6 +110,11 @@ public struct Envelope: Sendable, Equatable, Decodable {
     /// Decodes an envelope, or wraps a bare Claude Code payload (no `v` and `agent` keys) as one.
     /// Bare payloads come from the hand test `echo '{"hook_event_name":…}' | nc -U …` (docs/protocol.md §1).
     public static func decode(_ data: Data) throws -> Envelope {
+        // JSONDecoder allows 512 levels, but decoding JSONValue overflows this queue's stack before that. One level more
+        // than the payload's limit, because the envelope wraps it.
+        guard !JSONNesting.exceeds(JSONNesting.limit + 1, in: data) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "nested too deeply"))
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let json = try decoder.decode(JSONValue.self, from: data)
