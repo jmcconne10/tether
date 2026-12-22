@@ -65,6 +65,23 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 - **Re-check:** folder names after an update or rename.
 - **Status:** built (`AntigravityHookFormat.isDetected`).
 
+### A6. Tether's hooks print nothing, including on `PreToolUse` (Compatibility)
+- **Assumes:** a hook that prints nothing and exits 0 lets the tool run. Seen in M4 with no visible effect.
+- **Reason:** the helper is a dumb pipe, and saying nothing was the simplest way to fail open.
+- **Doubt (2026-12-21):** a claim that empty output, `{}`, a non-zero exit or a timeout all refuse the call, and that hooks
+  must print `{"decision":"allow"}` to defer to Antigravity's own permissions. This contradicts what M4 saw.
+- **Result (2026-12-22):** the claim doesn't hold on current versions. App 2.41.3 and IDE 2.10.0, Tether running plus a
+  second silent `PreToolUse` hook: `read_file` and a sandboxed `curl` ran, and `curl` outside the sandbox showed the normal
+  approval prompt, then ran. `agy` 1.6.1 with `-p` (2026-12-21): the tool ran with Tether running, with Tether quit, with the
+  helper missing (the guard), and when a hook exited 1 or timed out. A hook printing `{"decision":"deny"}` did block it.
+  Not tested: interactive `agy`; Tether quit or its helper missing in the App and IDE; older versions. Sandboxed commands
+  run without a prompt, so a re-check needs one that runs outside the sandbox.
+- **Re-check:** in the App, IDE and `agy` (interactive and `-p`), run a tool with Tether running, quit, and deleted (the
+  `|| exit 0` guard is silent too). Does it run, and does the normal approval prompt still appear?
+- **If it changes:** Tether would be blocking tools, so print `{"decision":"allow"}` for `PreToolUse` on every path,
+  including the guard in the installed hook command, and repair existing installs.
+- **Status:** built (`HookHelper`); re-checked 2026-12-22, no change needed.
+
 ## Mapping hooks to states
 
 ### B1. Every `PreInvocation` means *working* (Workaround)

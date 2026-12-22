@@ -8,6 +8,10 @@ waiting for input, asking for permission, or finished. It supports Claude Code a
 > when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
 > Clicking a session takes you to it. You can approve or deny Claude Code's permission requests from the notch.
 
+**Private by design.** Tether has no analytics, no account and no server. Your prompts and code never leave your Mac through
+Tether. The only thing it connects to is GitHub, to check for updates, and you can turn automatic checks off.
+[More on privacy](#privacy)
+
 Requires macOS 26 or later. MIT licensed.
 
 ## Install
@@ -74,6 +78,30 @@ the next launch updates the hooks to the new location.
 ```sh
 echo '{"hook_event_name":"Stop","session_id":"test","cwd":"/tmp/demo"}' | nc -U "$HOME/Library/Application Support/Tether/tether.sock"
 ```
+
+## Connect Antigravity
+
+This works the same way. If the Antigravity App, IDE or `agy` command line has been used on this Mac, Tether adds one entry
+named `tether` to `~/.gemini/config/hooks.json`, the file all three share, and shows the same notice with **Undo**. It backs
+the file up first, leaves your other hooks alone, and won't touch a file it can't safely edit. You don't need to
+restart Antigravity.
+
+- **Finished, and questions the agent asks you,** are reported by Antigravity, so those alerts aren't guesses.
+- **Waiting for approval is a guess.** Antigravity doesn't tell hooks when it's waiting for you to approve something, so
+  Tether guesses when a tool has started and then gone quiet, usually for 6 to 11 seconds. The session says **Probably waiting for
+  approval**, in a dimmed color. The guess can be wrong, for example while a slow tool runs. To turn it off, uncheck **Guess When
+  Antigravity Is Waiting for Approval** in the menu.
+- **You approve in Antigravity,** not from the notch. Click the session to go there.
+- **Cancelling isn't reported either.** A cancelled turn can show as working for up to 10 minutes. If you cancel at an
+  approval prompt, the guess stays until your next message in that conversation, or for up to an hour.
+- **Subagents** are grouped under the conversation that started them, and headless `agy -p` runs never show up.
+- **Sessions disappear** after an hour without events, or sooner if the Antigravity process ends.
+
+Tether's hooks only watch: they never allow or deny a tool, and Antigravity's own approval prompts work as before. As with
+Claude Code, they do nothing when Tether isn't running or has been deleted.
+
+**To remove:** choose **Uninstall Antigravity Hooks** in the menu (or **Undo** in the notice). The file is restored the same
+way as Claude Code's, and Tether won't add the entry again by itself.
 
 ## Approving from the notch
 
