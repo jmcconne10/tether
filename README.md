@@ -8,6 +8,10 @@ waiting for input, asking for permission, or finished. It supports Claude Code a
 > when a session needs you and can show a macOS notification, but stays quiet while that session's app is in front.
 > Clicking a session takes you to it. You can approve or deny Claude Code's permission requests from the notch.
 
+**Private by design.** Tether has no analytics, no account and no server. Your prompts and code never leave your Mac through
+Tether. The only thing it connects to is GitHub, to check for updates, and you can turn automatic checks off.
+[More on privacy](#privacy)
+
 Requires macOS 26 or later. MIT licensed.
 
 ## Install
