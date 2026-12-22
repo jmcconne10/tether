@@ -29,10 +29,8 @@ Antigravity IDE 2.10.0 (`com.google.antigravity-ide`).
    `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation` and `Stop` events. So "finished" and
    "asking a question" are cleanly detectable. **"Waiting for approval" is not:** no hook fires for it, so
    it has to be inferred. That is the main open research item.
-5. **Antigravity support alone may not set Tether apart.** At least two products already claim it:
-   [Lumo](https://discuss.ai.google.dev/t/show-tell-lumo-native-macos-notch-companion-for-antigravity-cli-gemini/186720)
-   (open source, CLI-focused) and [Vibe Island](https://vibeisland.app/antigravity/). What can set Tether apart is
-   *quality*: covering App, IDE and CLI, an honest approval-wait signal, safe installs, and an open protocol.
+5. **Antigravity support alone may not set Tether apart.** Other products already claim it.
+   What can set Tether apart is *quality*: covering App, IDE and CLI, an honest approval-wait signal, safe installs, and an open protocol.
 6. **Claude Code's hooks have grown.** There are now 34 events, including `Interrupt`, `StopFailure` and
    `Notification` types like `agent_needs_input`. That removes the need for the transcript-file
    watching both references do to detect Esc-interrupts.
@@ -749,7 +747,7 @@ Each milestone is reviewed before the next begins. Every one ends with something
 | M8 | Done ([plan](../.claude/plans/2026-12-19-m8-jump-back.md)) | **Jump back.** Activate the host app for both agents. Tab-level for Terminal (AppleScript by TTY). Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
 | M9 | Done ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
 | M10 | Done ([plan](../.claude/plans/2026-12-20-m10-ship-it.md)) | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
-| Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
+| Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), answering Claude's questions (`AskUserQuestion`) from the notch (left out of M9), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders. | | |
 
 **M1 in detail** (the first thing we'll build after your review):
 1. Create an Xcode macOS App project named Tether (SwiftUI, Swift, macOS 26 deployment target, bundle ID
@@ -785,8 +783,6 @@ Each milestone is reviewed before the next begins. Every one ends with something
 - Antigravity SDK lifecycle hooks: https://antigravity.google/docs/sdk/lifecycle/
 - Antigravity SDK announcement: https://antigravity.google/blog/introducing-google-antigravity-sdk/
 - Forum, "Hooks in Antigravity": https://discuss.ai.google.dev/t/hooks-in-antigravity/120458
-- Forum, Lumo notch companion: https://discuss.ai.google.dev/t/show-tell-lumo-native-macos-notch-companion-for-antigravity-cli-gemini/186720
-- Vibe Island, Antigravity page: https://vibeisland.app/antigravity/
 - agent-fleet issue #1424 (Antigravity "waiting" misdetection): https://github.com/k-k1/agent-fleet/issues/1424
 - Antigravity notification guide (third-party): https://orbtile.com/guides/antigravity-agent-waiting-notification
 - notchi source: https://github.com/sk-ruban/notchi (GPL-3.0)

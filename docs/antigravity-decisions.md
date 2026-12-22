@@ -68,9 +68,8 @@ Status: *planned* = in the M5 plan, not built yet; *built* = in the code, with t
 ### A6. Tether's hooks print nothing, including on `PreToolUse` (Compatibility)
 - **Assumes:** a hook that prints nothing and exits 0 lets the tool run. Seen in M4 with no visible effect.
 - **Reason:** the helper is a dumb pipe, and saying nothing was the simplest way to fail open.
-- **Doubt (2026-12-21):** CodeIsland's `AntigravityHookContract.swift` says empty output, `{}`, a non-zero exit or a timeout
-  all refuse the call. It and Open Island always print `{"decision":"allow"}`, which defers to Antigravity's own
-  permissions. This contradicts what M4 saw.
+- **Doubt (2026-12-21):** a claim that empty output, `{}`, a non-zero exit or a timeout all refuse the call, and that hooks
+  must print `{"decision":"allow"}` to defer to Antigravity's own permissions. This contradicts what M4 saw.
 - **Result (2026-12-22):** the claim doesn't hold on current versions. App 2.41.3 and IDE 2.10.0, Tether running plus a
   second silent `PreToolUse` hook: `read_file` and a sandboxed `curl` ran, and `curl` outside the sandbox showed the normal
   approval prompt, then ran. `agy` 1.6.1 with `-p` (2026-12-21): the tool ran with Tether running, with Tether quit, with the
