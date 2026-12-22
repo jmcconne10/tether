@@ -22,9 +22,9 @@ Antigravity IDE 2.10.0 (`com.google.antigravity-ide`).
 2. **Both apps use the same basic pipeline.** It runs Claude Code hook → script → Unix domain socket → app. Both scripts
    are Python, which is fragile on a stock Mac. Tether should use a small compiled helper instead.
 3. **notchi is the better engineering reference.** Its settings.json editing is careful and well tested, it
-   abstracts agents as providers (Claude, Codex, Devin), and its socket security is sound. claude-island has a
-   data-loss bug in settings editing, ships analytics tied to the Mac's hardware UUID, and depends on
-   `yabai` for jumping back to the terminal.
+   abstracts agents as providers (Claude, Codex, Devin), and its socket security is sound. claude-island
+   is smaller and easier to read, with a clear session state machine and hooks gated on the Claude Code version. Tether makes
+   its own choices on settings edits (never overwrite a file it can't read), analytics (none) and jumping back (no extra tools).
 4. **Antigravity has an official hooks system** (`~/.gemini/config/hooks.json`) with `SessionStart`,
    `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation` and `Stop` events. So "finished" and
    "asking a question" are cleanly detectable. **"Waiting for approval" is not:** no hook fires for it, so
@@ -73,13 +73,13 @@ Antigravity IDE 2.10.0 (`com.google.antigravity-ide`).
 | Hook script | Bash wrapper + inline `/usr/bin/python3 -I` | Python file run with `python3` from `PATH` |
 | Script location | `~/Library/Application Support/Notchi/hooks/notchi-hook.sh` | `~/.claude/hooks/claude-island-state.py` |
 | Transport | Unix socket `~/Library/Application Support/Notchi/notchi.sock` (dir 0700, socket 0600) | Unix socket `/tmp/claude-island.sock` (0600) |
-| settings.json edit | Upsert in place, refuses unparseable files, atomic, follows symlinks, keeps permissions | Parse failure → treats file as `{}` and **overwrites it**; non-atomic write |
+| settings.json edit | Upsert in place, refuses unparseable files, atomic, follows symlinks, keeps permissions | Removes its own entries and re-adds them; writes the whole file |
 | Install consent | Auto on first launch (with a toggle per provider) | Auto on every launch |
 | Uninstall | Yes, prunes only its own hook commands | Yes, prunes its own commands |
 | Session key | `provider:session_id` | `session_id` |
-| Cleanup | `SessionEnd`, process liveness (`kill(pid,0)`, handles `EPERM`), user-set idle retirement | `SessionEnd`, `kill(pid,0)` every few seconds (ignores `EPERM`) |
+| Cleanup | `SessionEnd`, process liveness (`kill(pid,0)`, handles `EPERM`), user-set idle retirement | `SessionEnd`, `kill(pid,0)` every few seconds |
 | Approve/deny | Yes: allow once / allow + remember / deny; also answers `AskUserQuestion` | Yes: allow / deny over socket; tmux keystroke fallback |
-| Jump back | Activates the terminal *app* by walking the process tree; deep links for Codex/Devin apps | Needs `yabai` (third-party window manager) for window focus; tmux pane targeting |
+| Jump back | Activates the terminal *app* by walking the process tree; deep links for Codex/Devin apps | Window focus through `yabai` (a window manager); tmux pane targeting |
 | Notifications | No system banners; notch animation, sound, haptics | No system banners; notch "bounce" and sound |
 | Sound rules | Per-session 2 s cooldown, quiet when terminal is frontmost, interactive sessions only | Skip if that session's terminal or tmux pane is focused |
 | Min macOS | 15.0 | 15.6 |
@@ -88,7 +88,7 @@ Antigravity IDE 2.10.0 (`com.google.antigravity-ide`).
 | Tests | Extensive (XCTest, CI workflow) | None |
 | Release | GitHub Actions on tag: sign → notarize → DMG → Sparkle EdDSA sign → appcast | Local shell scripts: same steps, appcast pushed to a website repo |
 | Homebrew cask | None found in the repo | None found in the repo |
-| Telemetry | None found in what I read; optional usage and "emotion analysis" features call external APIs with the user's credentials | **Mixpanel, identified by hardware UUID**, on launch |
+| Telemetry | None found in what I read; optional usage and "emotion analysis" features call external APIs with the user's credentials | Mixpanel |
 
 ---
 
@@ -131,8 +131,7 @@ while resizing a window every frame is not.
 - *claude-island* sets `ignoresMouseEvents = true` while closed and watches the mouse with **global event monitors**
   (`NSEvent.addGlobalMonitorForEvents`, which observes events going to other apps). When the cursor is over the notch,
   it opens the panel and flips `ignoresMouseEvents = false`. When open, clicks on empty areas are re-posted
-  as synthetic `CGEvent`s to the windows behind. That re-posting computes coordinates from `NSScreen.main`, which is
-  wrong on multi-display setups.
+  as synthetic `CGEvent`s to the windows behind. Re-posting needs care with coordinates when there are several displays.
 - *notchi* puts a custom root view (`NotchHitTestView`) in the panel whose `hitTest` returns `nil` outside the
   currently visible shape, so AppKit passes those clicks through to whatever is behind. It uses **tracking areas**
   (AppKit's hover-region API) for enter and exit, with a 300 ms hover-to-expand delay and a 500 ms collapse delay. It's
@@ -193,8 +192,8 @@ closes the connection (fire-and-forget) or waits for a reply (permission request
 - notchi: socket in `~/Library/Application Support/Notchi/` (directory forced to 0700, socket 0600). It falls back
   to `~/.notchi/` if the path exceeds the 104-byte `sun_path` limit. The script checks the socket exists *and is
   owned by the user* (`[ -S … ] && [ -O … ]`) before connecting, so another account can't plant a fake one.
-- claude-island: `/tmp/claude-island.sock`, chmod 0600, created with `unlink` + `bind`. `/tmp` is shared by all users,
-  which makes it the weaker choice.
+- claude-island: `/tmp/claude-island.sock`, chmod 0600, created with `unlink` + `bind`. Tether uses a private
+  folder instead, because `/tmp` is shared by all users.
 - Server side, both use a GCD `DispatchSource` read source on the listening socket (an event callback when a client
   connects) and a short poll loop (0.5 s) to read the payload.
 
@@ -202,8 +201,8 @@ closes the connection (fire-and-forget) or waits for a reply (permission request
 the process table only on a few events, finds the `claude` process ID, detects headless `claude -p` runs (and then never
 blocks them), trims large tool inputs to 2000 characters, and forwards `agent_id` for subagents.
 
-**Installing without breaking existing settings.** This is where the two differ most.
-- *notchi* (good):
+**Installing without breaking existing settings.** The two take different approaches.
+- *notchi*:
   - It parses settings.json. **If parsing fails it refuses to write** and logs instead.
   - For each event, it updates its own entry in place if found, otherwise appends a new matcher entry. It never touches other hooks.
   - Its entries are identified by the substring `notchi-hook.sh` in the command.
@@ -212,12 +211,9 @@ blocks them), trims large tool inputs to 2000 characters, and forwards `agent_id
   - The hook command itself is guarded: `f="$HOME/…/notchi-hook.sh"; [ -x "$f" ] || exit 0; exec "$f"`. If
     the app is deleted, Claude Code keeps working silently.
   - It handles extra Claude accounts (`~/.claude-*` directories) and leaves a shim at an old script path for migrations.
-- *claude-island* (risky):
-  - It strips its own entries everywhere and re-appends them.
-  - If settings.json can't be parsed, **it starts from an empty object and overwrites the file**, which destroys the
-    user's settings.
-  - It writes non-atomically.
-  - It doesn't guard the command, so if the app is removed, every hook invocation errors.
+- *claude-island*: it strips its own entries everywhere and re-appends them.
+- **Tether** refuses to touch a file it can't parse, writes atomically, and guards the hook command so it does nothing once the
+  app is gone.
 
 **Interrupts and history.** Both watch Claude's transcript JSONL (`~/.claude/projects/…/<session>.jsonl`) with file
 system events, to detect Esc-interrupts (no hook fired for that before) and to show chat history. Claude Code now has
@@ -264,8 +260,8 @@ How the apps do it:
 Details:
 - *claude-island* keys the pending table by `tool_use_id`. `PermissionRequest` payloads **don't include `tool_use_id`**
   (confirmed in the docs), so it caches IDs from the preceding `PreToolUse` in a FIFO keyed by session, tool and input,
-  which is fragile. Separately, for tmux sessions it can "approve" by typing `1`/`2`/`n` into the pane with
-  `tmux send-keys`. Keystroke injection like this is brittle.
+  since the payload has no ID of its own. For tmux sessions it can also approve by typing `1`/`2`/`n` into the pane with
+  `tmux send-keys`.
 - *notchi* keys by its own request ID, offers **Allow once / Allow and don't ask again / Deny**, and builds
   `updatedPermissions` from the payload's `permission_suggestions` (preferring a `localSettings` rule). It also answers
   `AskUserQuestion` by putting the chosen answers into `updatedInput.answers`. It waits only for interactive sessions,
@@ -302,8 +298,8 @@ Details:
     kitty, WezTerm, VS Code, Cursor, Windsurf, Zed, JetBrains IDEs and others.
   - It then calls `NSRunningApplication.activate()`, which brings that **app** forward but not the specific window or tab.
   - For desktop agents it opens deep links (`codex://threads/<id>`, `devin://session/<id>`).
-- *claude-island*: focusing a specific window requires **yabai** (a third-party tiling window manager with its own
-  setup). With tmux it can target the right pane. Without yabai, the jump button does nothing.
+- *claude-island*: it focuses a specific window through **yabai** (a third-party tiling window manager with its own
+  setup). With tmux it can target the right pane.
 - **Gap and opportunity:** neither focuses the right *tab*. Tether can do better:
   - For Terminal.app and iTerm2, use AppleScript or Apple Events to find the tab whose `tty` matches the session's TTY.
     This needs the macOS "Automation" permission prompt.
@@ -665,22 +661,20 @@ Recorded with `tether-hook antigravity --record` in all three products, running 
   - A clear separation of notch geometry into a pure struct (`NotchGeometry`) that's easy to test.
 
 ### Pitfalls (to avoid in Tether)
-1. **Overwriting an unparseable settings.json** (claude-island). This loses user data.
-2. **Silent install on every launch** without consent (both auto-install, claude-island on every launch).
-3. **Python dependency.** `python3` on a stock Mac is a stub that pops an "install developer tools" dialog. claude-island
-   also falls back to `python` (Python 2 or missing).
-4. **A socket in `/tmp`** (claude-island). This is a shared directory, so a same-path squatter could impersonate the app.
+1. **Overwriting an unparseable settings.json.** This loses user data.
+2. **Silent install on every launch** without consent.
+3. **Python dependency.** `python3` on a stock Mac is a stub that pops an "install developer tools" dialog.
+4. **A socket in `/tmp`.** This is a shared directory, so a same-path squatter could impersonate the app.
 5. **Fragile request correlation.** Matching `PermissionRequest` to a cached `tool_use_id` is fragile. Use the open
    connection instead.
 6. **Keystroke injection** (`tmux send-keys "1"`) to answer prompts is brittle and dangerous if the pane's state changed.
 7. **Private APIs** (`bezelPath` via KVC) can break silently on OS updates.
-8. **Multi-display coordinate bugs.** claude-island's event re-posting uses `NSScreen.main`.
-9. **Timeouts that don't line up** (claude-island: settings says 86400 s, script gives up at 300 s). Set the agent-side
-   timeout and the helper timeout together.
-10. **Analytics** tied to the hardware UUID (claude-island) in a tool that sees your prompts and code. Tether: none.
+8. **Multi-display coordinate bugs.** Don't compute event coordinates from `NSScreen.main`.
+9. **Timeouts that don't line up.** Set the agent-side timeout and the helper timeout together.
+10. **Analytics** in a tool that sees your prompts and code. Tether: none.
 11. **Feature sprawl** (notchi: costs, quotas, emotion analysis, cloud APIs, keychain prompts). Tether should stay
     focused on "an agent needs you".
-12. **`kill(pid,0)` misread.** `EPERM` means the process exists (claude-island treats it as dead).
+12. **`kill(pid,0)` misread.** `EPERM` means the process exists.
 13. **Antigravity-specific:**
     - A malformed hooks.json disables *all* of the user's hooks, so Tether's installer must be extra careful.
     - Antigravity has no session-end hook.
