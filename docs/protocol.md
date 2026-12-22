@@ -71,6 +71,9 @@ protocol, after M10. The app currently drops `tether`-format envelopes.)*
 }
 ```
 
+**Limits.** A payload may be up to 4 MiB and nest up to 128 levels deep. Anything bigger or deeper is dropped, by the helper
+and again by the app, because parsing very deep JSON would overflow the stack and crash.
+
 **End of message.** A message ends when the sender closes, or at a NUL byte (`0x00`, which JSON never contains raw). The NUL
 means the hook is waiting for an answer on the same connection (`tether-hook … --wait`, §3). The app closes the
 connection at once if it won't answer.
@@ -157,8 +160,18 @@ so the agent's PID is the **first entry whose `name` isn't a shell** (`sh`, `bas
         "options": { "type": "array", "items": { "enum": ["allow", "allow_always", "deny"] } },
         "expires_at": { "type": "string", "format": "date-time" },
         "detail": { "type": "string", "description": "The whole request as text, with invisible characters escaped." },
-        "always_rules": { "type": "array", "items": { "type": "string" }, "description": "The rules allow_always saves, e.g. Bash(npm test)." },
-        "always_scope": { "type": "string", "description": "Where they're saved, in words, e.g. this project." }
+        "always": {
+          "type": "array",
+          "description": "The rules allow_always saves, grouped by where they're saved.",
+          "items": {
+            "type": "object",
+            "required": ["scope", "rules"],
+            "properties": {
+              "scope": { "type": "string", "description": "In words, e.g. this project." },
+              "rules": { "type": "array", "items": { "type": "string" }, "description": "e.g. Bash(npm test)." }
+            }
+          }
+        }
       }
     },
     "tool_input": { "type": "object", "description": "The tool's input, on permission requests and finished tools. Tells which open request a finished tool belongs to. Never logged." },
@@ -238,7 +251,7 @@ root as seen marks its subagents too.
 | `UserPromptSubmit` | `turn.started` |
 | `PreToolUse` / `PostToolUse` / `PostToolUseFailure` | `tool.started` / `tool.finished` (with `tool.error`) |
 | `PreToolUse` / `PermissionRequest` with `tool_name: AskUserQuestion` | `attention.input` (reason `question`) |
-| `PermissionRequest` | `attention.permission`, with a `request` (reply rendered as `hookSpecificOutput.decision`) unless the tool is `ExitPlanMode` or the input is longer than 20,000 characters |
+| `PermissionRequest` | `attention.permission`, with a `request` (reply rendered as `hookSpecificOutput.decision`) unless the tool is `ExitPlanMode` or the input is longer than 20,000 characters. `allow_always` is left out if the rules would take the text past that |
 | `Notification` `permission_prompt` | `attention.permission` (same state as `PermissionRequest`, so no "pending" tracking is needed) |
 | `Notification` `idle_prompt` / `agent_needs_input` / `elicitation_dialog` | `attention.input` |
 | `Stop` | `turn.finished` (`background_work` if `background_tasks` has anything but `shell` tasks) |

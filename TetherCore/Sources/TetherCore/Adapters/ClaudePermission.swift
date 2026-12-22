@@ -13,10 +13,15 @@ enum ClaudePermission {
               case .object(let input) = fields["tool_input"] else { return nil }
         let detail = detail(of: input)
         guard detail.count <= maxDetailLength else { return nil }
-        let always = suggestedRules(in: fields)
-        return .init(id: id, options: always.isEmpty ? [.allow, .deny] : [.allow, .allowAlways, .deny], detail: detail,
-                     alwaysRules: always.isEmpty ? nil : always.flatMap(\.rules),
-                     alwaysScope: always.isEmpty ? nil : always.map(\.scope).uniqued().joined(separator: ", "))
+        let once = TetherEvent.Request(id: id, options: [.allow, .deny], detail: detail)
+        let suggested = suggestedRules(in: fields)
+        guard !suggested.isEmpty else { return once }
+        let always = suggested.map(\.scope).uniqued().map { scope in
+            TetherEvent.AlwaysRules(scope: scope, rules: suggested.filter { $0.scope == scope }.flatMap(\.rules))
+        }
+        let request = TetherEvent.Request(id: id, options: [.allow, .allowAlways, .deny], detail: detail, always: always)
+        // Rules too long to review: leave Always to the terminal, but the request itself can still be answered.
+        return request.reviewText.count <= maxDetailLength ? request : once
     }
 
     /// Claude Code's answer format (https://code.claude.com/docs/en/hooks, PermissionRequest decision control).
