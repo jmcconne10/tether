@@ -1,7 +1,14 @@
 # Tether
 
-A macOS app that lives in the MacBook notch and tells you when an AI coding agent needs you: when it's
-waiting for input, asking for permission, or finished. It supports Claude Code and Google Antigravity.
+**A simple way to keep track of all your AI coding agents, from your MacBook's notch.**
+
+Tether makes it easy to manage multiple agents at once. Instead of checking each window to see who's stuck, you see
+every session in one place, and Tether tells you when one is waiting for input, asking for permission, or finished.
+Click it to go there. It supports Claude Code and Google Antigravity.
+
+**It stays out of your way.** There's no Dock icon and no window to keep open, and it never takes focus from what you're
+typing. Alerts shrink to a thin outline around the notch after a few seconds, and sounds stay quiet when you're already
+in that session's app.
 
 > **Status: first release (0.1).** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
@@ -137,3 +144,16 @@ Click a session in the notch, the menu or its notification:
 Tether collects no analytics. Its only network calls are update checks to GitHub, which send no data about you
 beyond what any download does. Hook payloads, which include your prompts, are
 never logged above debug level.
+
+## Contributing
+
+Tether is built to be extended, and help is very welcome, especially from people who use tools I don't.
+
+- **More agents,** such as Codex, Gemini CLI or Cursor. Each one needs an adapter that translates its hooks into Tether's
+  events, and an installer for its settings file. Start with [docs/protocol.md](docs/protocol.md).
+- **More terminals,** such as iTerm2, Ghostty, Warp or tmux. Tether can already bring most terminal apps forward; what's
+  missing is landing on the right tab. Start with
+  [JumpPlanner.swift](TetherCore/Sources/TetherCore/Jump/JumpPlanner.swift) and
+  [JumpController.swift](Tether/Tether/Jump/JumpController.swift).
+
+Please open an issue before starting something big, so we can agree on the approach.
