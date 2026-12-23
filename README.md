@@ -2,6 +2,8 @@
 
 **A simple way to keep track of all your AI coding agents, from your MacBook's notch.**
 
+![Tether's list open under the notch, with four sessions: one needs permission, one needs input, one is finished and one is working](docs/images/sessions.png)
+
 Tether makes it easy to manage multiple agents at once. Instead of checking each window to see who's stuck, you see
 every session in one place, and Tether tells you when one is waiting for input, asking for permission, or finished.
 Click it to go there. It supports Claude Code and Google Antigravity.
@@ -9,6 +11,10 @@ Click it to go there. It supports Claude Code and Google Antigravity.
 **It stays out of your way.** There's no Dock icon and no window to keep open, and it never takes focus from what you're
 typing. Alerts shrink to a thin outline around the notch after a few seconds, and sounds stay quiet when you're already
 in that session's app.
+
+![Three MacBook notches, each with a thin outline: orange, blue and green](docs/images/outlines.png)
+
+**Orange** needs permission, **blue** needs input, **green** is finished. Red means the turn failed.
 
 > **Status: first release (0.1).** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
