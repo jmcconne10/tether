@@ -48,7 +48,8 @@ extension SessionState {
     /// The state's color in the notch: one hue per kind of attention, so the collapsed indicator reads at a glance.
     var color: Color {
         switch self {
-        case .idle, .working: .secondary
+        // Not `.secondary`: that follows the system appearance, so in light mode it's dark on the notch's black.
+        case .idle, .working: .white.opacity(0.6)
         case .needsPermission: .orange
         case .needsInput: .blue
         case .finished(error: nil): .green
