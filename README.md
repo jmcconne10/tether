@@ -12,9 +12,13 @@ Click it to go there. It supports Claude Code and Google Antigravity.
 typing. Alerts shrink to a thin outline around the notch after a few seconds, and sounds stay quiet when you're already
 in that session's app.
 
-![Three MacBook notches, each with a thin outline: orange, blue and green](docs/images/outlines.png)
+<p>
+  <img src="docs/images/needs-permission.png" width="32%" alt="Orange outline: needs permission. The agent is waiting for your approval.">
+  <img src="docs/images/needs-input.png" width="32%" alt="Blue outline: needs input. The agent is waiting for your reply.">
+  <img src="docs/images/finished.png" width="32%" alt="Green outline: finished. The agent is done and ready for you.">
+</p>
 
-**Orange** needs permission, **blue** needs input, **green** is finished. Red means the turn failed.
+A red outline means the agent's turn failed.
 
 > **Status: first release (0.1).** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
