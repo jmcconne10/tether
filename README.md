@@ -13,12 +13,11 @@ typing. Alerts shrink to a thin outline around the notch after a few seconds, an
 in that session's app.
 
 <p>
-  <img src="docs/images/needs-permission.png" width="32%" alt="Orange outline: needs permission. The agent is waiting for your approval.">
-  <img src="docs/images/needs-input.png" width="32%" alt="Blue outline: needs input. The agent is waiting for your reply.">
-  <img src="docs/images/finished.png" width="32%" alt="Green outline: finished. The agent is done and ready for you.">
+  <img src="docs/images/needs-permission.png" width="49%" alt="Orange outline: needs permission. The agent is waiting for your approval.">
+  <img src="docs/images/needs-input.png" width="49%" alt="Blue outline: needs input. The agent is waiting for your reply.">
+  <img src="docs/images/finished.png" width="49%" alt="Green outline: finished. The agent is done and ready for you.">
+  <img src="docs/images/failed.png" width="49%" alt="Red outline: failed. The agent stopped because of an error.">
 </p>
-
-A red outline means the agent's turn failed.
 
 > **Status: first release (0.1).** Tether shows your Claude Code and Antigravity sessions in the notch (or in a pill at
 > the top of a display without one) and in a menu bar item, and installs its own hooks. It plays a sound
