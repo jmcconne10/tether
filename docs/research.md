@@ -307,6 +307,9 @@ Details:
   - For tmux, use `tmux select-window/select-pane`.
 
 **Observed in M8** (2026-12-19, macOS 26):
+- `NSRunningApplication(processIdentifier:)` can return nil for an app that is still running. Looking iTerm2 up again
+  after selecting its pane failed that way, and the app came forward in 0 of 8 jumps; keeping the instance from the click
+  gave 8 of 8 (2026-12-28). Cause unknown.
 - Opening a project's root folder in a running VS Code or Antigravity IDE (`NSWorkspace.open(_:withApplicationAt:)`) focuses
   the window that has it, and opens no new one.
 - `CLAUDE_PROJECT_DIR` reaches Claude Code's hooks, but it's the folder Claude was launched in, not the repository root or
@@ -741,7 +744,7 @@ Each milestone is reviewed before the next begins. Every one ends with something
 | M8 | Done ([plan](../.claude/plans/2026-12-19-m8-jump-back.md)) | **Jump back.** Activate the host app for both agents. Tab-level for Terminal (AppleScript by TTY). Folder-level for VS Code-family editors and the Antigravity IDE. | Clicking a session brings you to the right tab or window. | Process inspection (`proc_pidinfo`), Apple Events and the Automation permission |
 | M9 | Done ([plan](../.claude/plans/2026-12-20-m9-permission-replies.md)) | **Approve or deny Claude permissions from the notch.** A blocking `PermissionRequest` flow with Allow once / Always / Deny and a timeout falling back to the terminal prompt. | Approving in the notch runs the tool, and ignoring it leaves the normal prompt working. | Long-lived socket connections, timeouts, concurrency |
 | M10 | Done ([plan](../.claude/plans/2026-12-20-m10-ship-it.md)) | **Ship it.** Developer ID signing, hardened runtime, notarization in GitHub Actions, DMG, Sparkle updates with a signed feed, Homebrew cask. | A friend can install from the DMG or `brew install --cask`, and it auto-updates. | Codesigning, notarization, CI secrets, Sparkle |
-| Later |  | Tab-level jump for iTerm2 and tmux (dropped from M8: not testable on the owner's Mac), answering Claude's questions (`AskUserQuestion`) from the notch (left out of M9), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders, a setting to keep the notch dark while a full-screen app such as a movie is showing (owner, 2026-12-23; today it lights up there by design, M6 done-when 8, so decide whether it covers every full-screen app, since a full-screen terminal or editor may still want alerts, and whether sounds and notifications go quiet too). | | |
+| Later |  | Tab-level jump for tmux (dropped from M8 with iTerm2, which was added 2026-12-28), answering Claude's questions (`AskUserQuestion`) from the notch (left out of M9), Antigravity approve-from-notch experiment (§4.2 option 2), more agents (Codex, Gemini CLI, Cursor), a public `docs/protocol.md` for third-party senders, a setting to keep the notch dark while a full-screen app such as a movie is showing (owner, 2026-12-23; today it lights up there by design, M6 done-when 8, so decide whether it covers every full-screen app, since a full-screen terminal or editor may still want alerts, and whether sounds and notifications go quiet too). | | |
 
 **M1 in detail** (the first thing we'll build after your review):
 1. Create an Xcode macOS App project named Tether (SwiftUI, Swift, macOS 26 deployment target, bundle ID

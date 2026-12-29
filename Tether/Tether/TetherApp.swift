@@ -68,8 +68,13 @@ private struct MenuContent: View {
             Text("macOS is blocking Tether's notifications")
             Button("Open Notification Settings…") { appDelegate.alerts.openSystemSettings() }
         }
-        if appDelegate.jumper.terminalDenied {
-            Text("macOS won't let Tether select Terminal tabs")
+        if !appDelegate.jumper.deniedTerminals.isEmpty {
+            if appDelegate.jumper.deniedTerminals.contains(.terminal) {
+                Text("macOS won't let Tether select Terminal tabs")
+            }
+            if appDelegate.jumper.deniedTerminals.contains(.iTerm2) {
+                Text("macOS won't let Tether select iTerm2 panes")
+            }
             Button("Open Automation Settings…") { appDelegate.jumper.openSystemSettings() }
         }
         Toggle("Show in Notch", isOn: Binding(get: { appDelegate.notch.isEnabled },

@@ -139,11 +139,12 @@ Click a session in the notch, the menu or its notification:
 | Session runs in | Where you land |
 |---|---|
 | Terminal | Its own tab, also when the window is minimized or full screen |
+| iTerm2 | Its own tab and split pane |
 | VS Code, Antigravity IDE | The window with that project open |
-| Antigravity App, other terminals (iTerm2, Ghostty, Warp, …) | The app |
+| Antigravity App, other terminals (Ghostty, Warp, …) | The app |
 
-- **Permission:** to select a Terminal tab, macOS asks once whether Tether may control Terminal. If you refuse, Terminal
-  still comes forward, and the menu links to the setting.
+- **Permission:** to select a tab, macOS asks once per app whether Tether may control Terminal or iTerm2. If you
+  refuse, the app still comes forward, and the menu links to the setting.
 - **Editor terminals:** if you started the agent in an editor's built-in terminal, its window is picked only when you
   started it in a repository's root folder. Otherwise the editor just comes forward.
 - **tmux** isn't supported yet: a click may only mark the session as seen.
@@ -160,7 +161,7 @@ Tether is built to be extended, and help is very welcome, especially from people
 
 - **More agents,** such as Codex, Gemini CLI or Cursor. Each one needs an adapter that translates its hooks into Tether's
   events, and an installer for its settings file. Start with [docs/protocol.md](docs/protocol.md).
-- **More terminals,** such as iTerm2, Ghostty, Warp or tmux. Tether can already bring most terminal apps forward; what's
+- **More terminals,** such as Ghostty, Warp or tmux. Tether can already bring most terminal apps forward; what's
   missing is landing on the right tab. Start with
   [JumpPlanner.swift](TetherCore/Sources/TetherCore/Jump/JumpPlanner.swift) and
   [JumpController.swift](Tether/Tether/Jump/JumpController.swift).

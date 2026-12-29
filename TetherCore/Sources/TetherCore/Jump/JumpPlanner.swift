@@ -1,11 +1,23 @@
 import Foundation
 
+/// Terminal apps that can be asked, with AppleScript, which tab or pane has a TTY.
+public enum ScriptableTerminal: String, Sendable, CaseIterable {
+    case terminal = "com.apple.Terminal"
+    case iTerm2 = "com.googlecode.iterm2"
+
+    public var bundleID: String { rawValue }
+
+    public init?(bundleID: String) {
+        self.init(rawValue: bundleID)
+    }
+}
+
 /// Where a click on a session goes: an app to bring forward, and how to land on the right tab or window in it.
 /// If the refinement fails, the app still comes forward.
 public struct JumpPlan: Sendable, Equatable {
     public enum Refinement: Sendable, Equatable {
-        /// Select the Terminal tab with this TTY (needs the macOS Automation permission).
-        case terminalTab(tty: String)
+        /// Select the tab (in iTerm2, the split pane) with this TTY. Needs the macOS Automation permission for that app.
+        case terminalTab(ScriptableTerminal, tty: String)
         /// Ask the editor to open this folder, which focuses the window that already has it.
         case projectFolder(path: String)
     }
@@ -22,7 +34,6 @@ public struct JumpPlan: Sendable, Equatable {
 /// Decides how to jump to a session (M8 plan decisions 1-4). Looking up apps and files is injected, so every rule is
 /// unit tested; the app carries the plan out.
 public enum JumpPlanner {
-    public static let terminalBundleID = "com.apple.Terminal"
     /// Editors that focus an existing window when asked to open the folder it shows.
     private static let folderEditors: Set<String> = ["com.microsoft.VSCode", "com.google.antigravity-ide"]
 
@@ -39,8 +50,8 @@ public enum JumpPlanner {
 
     private static func refinement(for session: Session, in bundleID: String,
                                    _ isRepositoryRoot: (String) -> Bool) -> JumpPlan.Refinement? {
-        if bundleID == terminalBundleID {
-            return session.tty.flatMap { isTerminalDevice($0) ? .terminalTab(tty: $0) : nil }
+        if let terminal = ScriptableTerminal(bundleID: bundleID) {
+            return session.tty.flatMap { isTerminalDevice($0) ? .terminalTab(terminal, tty: $0) : nil }
         }
         // Never the cwd: the agent can move into a subfolder, and opening a folder no window shows opens a new window.
         guard folderEditors.contains(bundleID), let folders = session.workspacePaths, folders.count == 1,

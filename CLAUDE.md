@@ -180,7 +180,7 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 ### 8. Jumping to a session
 - `JumpPlanner` (TetherCore) decides and `JumpController` (app) carries it out. If a refinement fails, the host app still
   comes forward. The host app is the outermost regular app in `host.process_chain`.
-- Terminal tabs are selected by TTY with a fixed script run by `osascript`, off the main thread. Pass values as arguments,
+- Terminal tabs and iTerm2 panes are selected by TTY with a fixed script run by `osascript`, off the main thread. Pass values as arguments,
   never in the script text. Address windows by `id`: a loop variable means "the nth window", and raising one reorders them.
 - Never open an editor folder that might not be a window's root: that opens a new window. `cwd` follows the agent around,
   and `CLAUDE_PROJECT_DIR` is only the launch folder.

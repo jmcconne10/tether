@@ -220,8 +220,8 @@ state they changed into `needsPermission`, `needsInput` or `finished`. Rows are 
 repeated hooks for one wait alert once, and a subagent's question alerts as its root. Marking as seen, cleanup and turning
 the guess off never alert. `AlertPolicy` then decides between a sound, a notification, both or neither:
 - Neither if the agent's alerts are off, or if the user is **looking at the session**: the frontmost app's PID is in the
-  session's `host.process_chain` and there was input within the last 60 s. In Terminal, if Automation is already allowed,
-  the selected tab must also have the session's `host.tty` (M8). Elsewhere it works per app, not per tab or window. A
+  session's `host.process_chain` and there was input within the last 60 s. In Terminal and iTerm2, if Automation is already
+  allowed, the selected tab or pane must also have the session's `host.tty` (M8). Elsewhere it works per app, not per tab or window. A
   session with no known host always alerts.
 - At most one sound per 2 s across all sessions, unless the new alert is more urgent. Notifications aren't limited.
 

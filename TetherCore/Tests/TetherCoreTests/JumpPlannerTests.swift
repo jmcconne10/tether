@@ -31,15 +31,25 @@ import Testing
         #expect(JumpPlanner.plan(for: session(), bundleIDOfApp: { _ in nil }, isRepositoryRoot: { _ in true }) == nil)
     }
 
-    @Test("Terminal selects the tab by TTY, but only for something that looks like one", arguments: [
-        ("/dev/ttys004", JumpPlan.Refinement?.some(.terminalTab(tty: "/dev/ttys004"))),
-        ("/dev/ttys012", .terminalTab(tty: "/dev/ttys012")),
-        (nil, nil),
-        ("/dev/ttys004\" & quit", nil),
-        ("/dev/console", nil),
-    ] as [(String?, JumpPlan.Refinement?)])
-    func terminalTab(tty: String?, expected: JumpPlan.Refinement?) {
-        #expect(plan(session(tty: tty), bundleID: "com.apple.Terminal") == JumpPlan(appPID: 100, refinement: expected))
+    @Test("Terminal and iTerm2 select the tab or pane by TTY, but only for something that looks like one", arguments: [
+        ("com.apple.Terminal", ScriptableTerminal.terminal),
+        ("com.googlecode.iterm2", .iTerm2),
+    ], [
+        ("/dev/ttys004", true),
+        ("/dev/ttys012", true),
+        (nil, false),
+        ("/dev/ttys004\" & quit", false),
+        ("/dev/console", false),
+    ] as [(String?, Bool)])
+    func terminalTab(app: (bundleID: String, terminal: ScriptableTerminal), tty: (path: String?, valid: Bool)) {
+        let expected = tty.valid ? tty.path.map { JumpPlan.Refinement.terminalTab(app.terminal, tty: $0) } : nil
+        #expect(plan(session(tty: tty.path), bundleID: app.bundleID) == JumpPlan(appPID: 100, refinement: expected))
+    }
+
+    @Test("Other terminals only come forward, even when the TTY is known")
+    func otherTerminals() {
+        #expect(plan(session(tty: "/dev/ttys004"), bundleID: "com.mitchellh.ghostty")
+                == JumpPlan(appPID: 100, refinement: nil))
     }
 
     @Test("An editor's own panel (no TTY) runs in the window's folder, so open that, never the cwd", arguments: [
