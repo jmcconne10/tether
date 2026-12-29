@@ -307,6 +307,9 @@ Details:
   - For tmux, use `tmux select-window/select-pane`.
 
 **Observed in M8** (2026-12-19, macOS 26):
+- `NSRunningApplication(processIdentifier:)` can return nil for an app that is still running. Looking iTerm2 up again
+  after selecting its pane failed that way, and the app came forward in 0 of 8 jumps; keeping the instance from the click
+  gave 8 of 8 (2026-12-28). Cause unknown.
 - Opening a project's root folder in a running VS Code or Antigravity IDE (`NSWorkspace.open(_:withApplicationAt:)`) focuses
   the window that has it, and opens no new one.
 - `CLAUDE_PROJECT_DIR` reaches Claude Code's hooks, but it's the folder Claude was launched in, not the repository root or
