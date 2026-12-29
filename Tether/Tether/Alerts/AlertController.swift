@@ -54,13 +54,13 @@ final class AlertController {
 
     func deliver(_ alerts: [AttentionAlert]) {
         for alert in alerts {
-            // Only a session in the frontmost Terminal needs the slower question of which tab is selected.
+            // Only a session in the frontmost Terminal or iTerm2 needs the slower question of which tab is selected.
             let front = NSWorkspace.shared.frontmostApplication
-            if let front, front.bundleIdentifier == JumpPlanner.terminalBundleID,
+            if let front, let terminal = front.bundleIdentifier.flatMap(ScriptableTerminal.init(bundleID:)),
                alert.session.hostChain.contains(front.processIdentifier) {
                 Task {
-                    let tty = await TerminalScripting.selectedTTY()
-                    // The user may have answered while Terminal was being asked.
+                    let tty = await TerminalScripting.selectedTTY(in: terminal)
+                    // The user may have answered while the terminal was being asked.
                     guard store.sortedSessions.contains(where: {
                         $0.key == alert.session.key && $0.state == alert.session.state
                     }) else { return }

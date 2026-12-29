@@ -1,19 +1,19 @@
 import AppKit
 import TetherCore
 
-/// Finds and selects Terminal tabs by TTY with AppleScript, which needs the macOS Automation permission.
+/// Finds and selects Terminal tabs and iTerm2 panes by TTY with AppleScript, which needs the macOS Automation permission.
 ///
 /// The scripts are fixed text run by `osascript`, off the main thread: `NSAppleScript` only works on the main thread and
 /// would freeze the app while macOS shows its permission prompt. The TTY is passed as an argument, never as script code.
 enum TerminalScripting {
     enum Outcome: Sendable, Equatable { case done(String), denied, failed }
 
-    /// Selects the tab and brings its window to the front of Terminal. Asks for permission the first time.
+    /// Selects the tab and brings its window to the front of Terminal.
     ///
     /// Windows are handled by id, never as a loop variable: that means "the 2nd window", and selecting a tab or raising a
     /// window reorders them, so the next line would hit a different window (seen 2026-12-19). The window is looked up
     /// again after selecting the tab, in case that changed its id too. `try` skips windows without tabs.
-    private static let selectScript = """
+    private static let terminalSelectScript = """
         on windowID(wanted, onlySelected)
             tell application id "com.apple.Terminal"
                 repeat with wid in (get id of every window)
@@ -51,26 +51,76 @@ enum TerminalScripting {
         end run
         """
 
-    private static let selectedTabScript = """
+    /// Selects the split pane, its tab and its window. iTerm2 calls a pane a session, and each has its own TTY.
+    ///
+    /// Windows are handled by id, for the same reason as in Terminal. The window comes last, because that reorders them.
+    private static let iTerm2SelectScript = """
+        on run argv
+            set wanted to item 1 of argv
+            tell application id "com.googlecode.iterm2"
+                repeat with wid in (get id of every window)
+                    set found to false
+                    try
+                        repeat with t from 1 to count of tabs of window id wid
+                            repeat with s from 1 to count of sessions of tab t of window id wid
+                                if tty of session s of tab t of window id wid is wanted then
+                                    set found to true
+                                    exit repeat
+                                end if
+                            end repeat
+                            if found then exit repeat
+                        end repeat
+                    on error number n
+                        if n is -1743 then error number n
+                    end try
+                    if found then
+                        if miniaturized of window id wid then set miniaturized of window id wid to false
+                        tell window id wid
+                            select session s of tab t
+                            select tab t
+                            select
+                        end tell
+                        return "found"
+                    end if
+                end repeat
+            end tell
+            return "missing"
+        end run
+        """
+
+    private static let terminalSelectedScript = """
         tell application id "com.apple.Terminal" to get tty of selected tab of front window
         """
 
-    static func select(tty: String) async -> Outcome {
+    private static let iTerm2SelectedScript = """
+        tell application id "com.googlecode.iterm2" to get tty of current session of current window
+        """
+
+    /// Asks for permission the first time.
+    static func select(tty: String, in terminal: ScriptableTerminal) async -> Outcome {
+        let script = switch terminal {
+        case .terminal: terminalSelectScript
+        case .iTerm2: iTerm2SelectScript
+        }
         // No timeout: the user may take a while to answer the permission prompt.
-        await run(selectScript, arguments: [tty], timeout: nil)
+        return await run(script, arguments: [tty], timeout: nil)
     }
 
-    /// The TTY of the tab in front. Never prompts: nil unless Automation is already allowed.
-    static func selectedTTY() async -> String? {
-        guard await permission() == noErr,
-              case .done(let tty) = await run(selectedTabScript, arguments: [], timeout: .seconds(1)) else { return nil }
+    /// The TTY of the tab or pane in front. Never prompts: nil unless Automation is already allowed.
+    static func selectedTTY(in terminal: ScriptableTerminal) async -> String? {
+        let script = switch terminal {
+        case .terminal: terminalSelectedScript
+        case .iTerm2: iTerm2SelectedScript
+        }
+        guard await permission(for: terminal) == noErr,
+              case .done(let tty) = await run(script, arguments: [], timeout: .seconds(1)) else { return nil }
         return tty
     }
 
-    /// `noErr` when allowed, `errAEEventNotPermitted` when refused, other values when not asked yet or Terminal isn't
-    /// running. Never prompts.
-    @concurrent static func permission() async -> OSStatus {
-        let target = NSAppleEventDescriptor(bundleIdentifier: JumpPlanner.terminalBundleID)
+    /// `noErr` when allowed, `errAEEventNotPermitted` when refused, other values when not asked yet or the terminal
+    /// isn't running. Never prompts.
+    @concurrent static func permission(for terminal: ScriptableTerminal) async -> OSStatus {
+        let target = NSAppleEventDescriptor(bundleIdentifier: terminal.bundleID)
         return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false)
     }
 
@@ -99,7 +149,7 @@ enum TerminalScripting {
             }
         }
         guard let status else { return .failed }
-        // Both scripts print a few bytes at most, so reading after exit can't fill the pipe.
+        // The scripts print a few bytes at most, so reading after exit can't fill the pipe.
         func text(_ pipe: Pipe) -> String {
             String(decoding: (try? pipe.fileHandleForReading.readToEnd()) ?? Data(), as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)

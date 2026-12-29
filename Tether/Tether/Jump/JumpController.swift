@@ -3,13 +3,14 @@ import Observation
 import os
 import TetherCore
 
-/// Takes the user to a session: the right Terminal tab or editor window if possible, otherwise its app. Where to go is
+/// Takes the user to a session: the right terminal tab, pane or editor window if possible, otherwise its app. Where to go is
 /// decided by JumpPlanner (TetherCore, unit tested); this carries it out.
 @MainActor
 @Observable
 final class JumpController {
-    /// macOS refused Tether control of Terminal, so the menu can say why the tab wasn't selected.
-    private(set) var terminalDenied = false
+    /// Terminals macOS refused Tether control of, so the menu can say why the tab wasn't selected. The user is asked
+    /// per app, so one can be refused while the other works.
+    private(set) var deniedTerminals: Set<ScriptableTerminal> = []
 
     @ObservationIgnored private let store: SessionStore
 
@@ -36,16 +37,20 @@ final class JumpController {
 
     private func carryOut(_ plan: JumpPlan) async {
         switch plan.refinement {
-        case .terminalTab(let tty):
-            let outcome = await TerminalScripting.select(tty: tty)
+        case .terminalTab(let terminal, let tty):
+            let outcome = await TerminalScripting.select(tty: tty, in: terminal)
             Self.log.debug("terminal tab: \(String(describing: outcome), privacy: .public)")
-            if outcome != .failed { terminalDenied = outcome == .denied }
+            switch outcome {
+            case .denied: deniedTerminals.insert(terminal)
+            case .done: deniedTerminals.remove(terminal)
+            case .failed: break
+            }
             await activate(pid: plan.appPID)
-            // Again, now that Terminal is in front: activating it prefers a window in the current Space over a selected one
+            // Again, now that the terminal is in front: activating Terminal prefers a window in the current Space over a selected one
             // that's full screen in its own (seen 2026-12-19). Selecting first as well avoids flashing the wrong window.
             if outcome == .done("found") {
                 await waitUntilActive(pid: plan.appPID)
-                _ = await TerminalScripting.select(tty: tty)
+                _ = await TerminalScripting.select(tty: tty, in: terminal)
             }
             return
         case .projectFolder(let path):
@@ -101,8 +106,9 @@ final class JumpController {
 
     /// Notices when the user allows it in System Settings, which macOS doesn't report. Only checks while the note shows.
     func refreshPermission() async {
-        guard terminalDenied, await TerminalScripting.permission() == noErr else { return }
-        terminalDenied = false
+        for terminal in deniedTerminals where await TerminalScripting.permission(for: terminal) == noErr {
+            deniedTerminals.remove(terminal)
+        }
     }
 
     func openSystemSettings() {
