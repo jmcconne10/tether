@@ -14,7 +14,9 @@ as equally important as Claude Code, not as an afterthought.
   owner has to do something by hand (a manual check, a recording session, a settings change) or a decision
   outside the plan comes up. Stop at each milestone boundary for review, and don't start the next milestone
   without approval. Status: **M1–M10 are done** (M10 shipped Tether 0.1.1: signed, notarized, Sparkle updates, Homebrew tap).
-  No next milestone is planned yet: pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
+  **M11 (phone alerts through ntfy) is parked** (2026-12-31): development is paused while the owner waits for user
+  feedback, so don't resume M11 or start another milestone without the owner asking. Its plan's "Parked" section says
+  why and how to resume. Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
   in `.claude/plans/2026-12-20-m10-ship-it.md`, and add it to the table before starting.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
@@ -23,6 +25,23 @@ as equally important as Claude Code, not as an afterthought.
   marks it Done there, so conclusions land in files rather than staying in the chat.
 - Keep the **Progress** section of the milestone's plan current after every step (what's done, what's next,
   deviations from the plan). It's how a fresh session resumes a milestone that's in progress.
+
+### Milestone skill settings
+
+`milestone-start` and `milestone-wrap` are shared skills used across projects. In this repo they use:
+
+- **Milestone table:** the `docs/research.md` §8 table, not `MILESTONES.md`. Plan links in it are relative to
+  `docs/`, e.g. `Done ([plan](../.claude/plans/<plan file>))`.
+- **Plans and handoffs:** `.claude/plans/`, not `docs/plans/`.
+- **Test command:** the `swift test` line under "Commands".
+- **Read before planning a milestone:** its §8 row and any "in detail" section, `docs/research.md` §9,
+  `docs/protocol.md`, `docs/adr/`, and `GLOSSARY.md` if it exists. Suggest `/grill-with-docs` if the milestone
+  carries hard-to-reverse decisions.
+- **Where conclusions go when wrapping:**
+  - Verified facts (agent behavior, macOS quirks, payload fields): the relevant section of `docs/research.md`.
+  - Protocol changes: `docs/protocol.md` first, then code.
+  - Hard-to-reverse decisions: `docs/adr/NNNN-slug.md`, with the same bar and format as `grill-with-docs`. Ask first.
+  - New domain terms: `GLOSSARY.md`, only if `grill-with-docs` conventions would add them.
 
 ## Reference projects and licensing (strict)
 
