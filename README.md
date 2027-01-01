@@ -149,11 +149,23 @@ Click a session in the notch, the menu or its notification:
   started it in a repository's root folder. Otherwise the editor just comes forward.
 - **tmux** isn't supported yet: a click may only mark the session as seen.
 
+## Desk keypad
+
+If you've built the [desk keypad](https://github.com/jmcconne10/tether-keypad), a small USB touchscreen with nine keys, turn
+on **Show on Desk Keypad** in the menu. Each session gets a key, in the notch's colors, and keeps it until the session ends.
+With more than nine sessions, the keypad shows how many didn't fit. Tapping a key doesn't open the session yet.
+
+It's off by default, and while it's off Tether doesn't look for or open any USB device. While it's on, Tether keeps the
+keypad's port to itself, so turn it off before uploading new firmware.
+
 ## Privacy
 
 Tether collects no analytics. Its only network calls are update checks to GitHub, which send no data about you
 beyond what any download does. Hook payloads, which include your prompts, are
 never logged above debug level.
+
+With **Show on Desk Keypad** on, the keypad gets each session's project name, agent, state, age and ID over USB. It never gets
+prompts, commands or agent messages.
 
 ## Contributing
 

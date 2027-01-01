@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Running from the DMG: hooks are left alone until Tether is moved (M10 plan, key decision 10).
     private(set) var mustMove = false
     private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
+    private(set) lazy var keypad = KeypadController(store: store)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
@@ -105,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         notch.start()
+        keypad.start()
 
         sweepTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
