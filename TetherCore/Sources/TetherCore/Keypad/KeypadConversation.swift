@@ -1,0 +1,74 @@
+import Foundation
+
+/// The keypad's timings (docs/protocol.md §5). Tests of the real loop shorten them.
+public struct KeypadTimings: Sendable {
+    /// Between two requests for `hello`.
+    public var askEvery: Duration = .seconds(1)
+    /// How long a device gets to say `hello`.
+    public var giveUpAfter: Duration = .seconds(10)
+    /// The longest gap between two lists. The board shows "Disconnected" after 15 s.
+    public var resendEvery: Duration = .seconds(5)
+    /// How long to wait before looking for the board again.
+    public var retryEvery: Duration = .seconds(3)
+    /// How long the board may leave a message unread.
+    public var writeTimeout: Duration = .seconds(2)
+
+    public init() {}
+}
+
+/// What to say to the device on an open port, and when. Pure logic: KeypadLink does the reading and writing.
+struct KeypadConversation {
+    enum Step: Equatable { case askForHello, sendList, giveUp }
+
+    /// The board has said hello. Until then it may be someone else's device, so it gets no session data.
+    private(set) var hasAnswered = false
+    /// When to call `nextStep` again if nothing else happens.
+    private(set) var nextDeadline: ContinuousClock.Instant
+
+    private let timings: KeypadTimings
+    private let startedAt: ContinuousClock.Instant
+    /// What the board was last sent. nil makes the next step send the list.
+    private var sent: KeypadList?
+    /// What has arrived of the current line.
+    private var line = Data()
+    private static let maxLineBytes = 8_192
+
+    init(timings: KeypadTimings = KeypadTimings(), at now: ContinuousClock.Instant) {
+        self.timings = timings
+        startedAt = now
+        nextDeadline = now
+    }
+
+    /// Takes bytes as they arrive and returns the messages they complete.
+    mutating func receive(_ data: Data) -> [KeypadMessage] {
+        var messages: [KeypadMessage] = []
+        for byte in data {
+            guard byte == UInt8(ascii: "\n") else {
+                // One byte over the limit is kept, to remember that the line was too long.
+                if line.count <= Self.maxLineBytes { line.append(byte) }
+                continue
+            }
+            if line.count <= Self.maxLineBytes, let message = KeypadMessage(line: line) { messages.append(message) }
+            line.removeAll()
+        }
+        if messages.contains(.hello) {
+            hasAnswered = true
+            sent = nil  // it may have just restarted with empty keys
+        }
+        return messages
+    }
+
+    /// What to do now, or nil to wait until `nextDeadline`.
+    mutating func nextStep(showing list: KeypadList, at now: ContinuousClock.Instant) -> Step? {
+        if hasAnswered {
+            guard list != sent || now >= nextDeadline else { return nil }
+            sent = list
+            nextDeadline = now + timings.resendEvery
+            return .sendList
+        }
+        if now >= startedAt + timings.giveUpAfter { return .giveUp }
+        guard now >= nextDeadline else { return nil }
+        nextDeadline = now + timings.askEvery
+        return .askForHello
+    }
+}

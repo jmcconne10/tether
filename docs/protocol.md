@@ -329,3 +329,55 @@ Antigravity notes, from recorded payloads:
 - **Headless:** `session.interactive = false` when the `agy` process has `-p`/`--print`/`--prompt` in its flags.
 - **Subagents** get their own `SessionStart` and `Stop`. The parent sends `Stop` fullyIdle false while a child runs.
 
+
+## 5. Desk keypad (app ↔ USB board)
+
+An optional setting, off by default, shows the sessions on a small USB touchscreen with nine keys (M12). Its firmware is in the
+separate `tether-keypad` project, so the two sides can be updated at different times.
+
+One JSON object per line, in UTF-8. Both sides ignore message types and fields they don't know, and lines that aren't JSON
+(the board's chip prints its own startup text). The board drops lines over 8,192 bytes.
+
+**App → board:**
+
+```json
+{"v":1,"type":"hello"}
+{"v":1,"type":"sessions","more":0,"sessions":[{"slot":0,"id":"claude-code:abc","name":"demo","agent":"Claude Code","state":"permission","guess":false,"age":120}]}
+```
+
+**Board → app:**
+
+```json
+{"v":1,"type":"hello","board":"fnk0104b","version":"0.1.0"}
+{"v":1,"type":"open","id":"claude-code:abc"}
+```
+
+`sessions` fields. The whole list goes every time, so a missed message fixes itself:
+
+| Field | Meaning |
+|---|---|
+| `more` | How many rows didn't fit on the nine keys |
+| `slot` | 0 to 8. A row keeps its key for as long as it lives. An empty key has no entry |
+| `id` | The session key, `"<agent>:<native session id>"`. Returned by `open` |
+| `name` | The project name, cut to at most 64 bytes of UTF-8 |
+| `agent` | The name the notch shows, such as `Claude Code` or `Antigravity IDE` |
+| `state` | `idle`, `working`, `permission`, `input`, `finished` or `failed` |
+| `guess` | `true` for an inferred approval wait (§3) |
+| `age` | Seconds in the current state, worked out when sending, so the board needs no clock |
+
+The conversation:
+1. The app opens only a serial port whose USB ID is 303A:1001. Other Espressif boards may share that ID, so it sends **no
+   session data until `hello` comes back**.
+2. After opening, the app sends an empty line, which ends any half-sent line from before. Then it sends `hello` once a
+   second. The board always answers a `hello` with its own.
+3. After 10 s without an answer, the app closes the port. It leaves that device alone until it's replugged or the setting is
+   turned off and on, unless it has answered before.
+4. Once the board has answered, the app sends `sessions` when something in it other than `age` changes, and at least every
+   5 s. After 15 s without one, the board shows "Disconnected".
+5. The board also sends `hello` when it starts and on the first `sessions` after a disconnect. The app answers every `hello`
+   with the list.
+6. `open` means a key was tapped. The app ignores it for now.
+
+The app never changes the port's DTR and RTS lines: turning them off restarts the board.
+
+**Privacy:** only the fields above are sent. Never prompts, commands, agent messages or a failed turn's error text.
