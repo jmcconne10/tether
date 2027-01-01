@@ -376,7 +376,9 @@ The conversation:
    5 s. After 15 s without one, the board shows "Disconnected".
 5. The board also sends `hello` when it starts and on the first `sessions` after a disconnect. The app answers every `hello`
    with the list.
-6. `open` means a key was tapped. The app ignores it for now.
+6. `open` means a key was tapped. The app does what a click on that session's row in the notch does: it marks the session as
+   seen and brings it forward. It does nothing if the session has ended, and drops an `open` that arrives before `hello` on
+   this connection, which may be left over from before a reconnect.
 
 The app never changes the port's DTR and RTS lines: turning them off restarts the board.
 

@@ -41,6 +41,17 @@ final class TestClock: Sendable {
         #expect(store.sessions[SessionKey(agent: "antigravity", id: "a")]?.state == .working)
     }
 
+    @Test("A session is found by its written key until it ends, even when its id contains a colon")
+    func findsByID() {
+        let store = makeStore()
+        store.apply(makeEvent(.turnStarted, session: "a:b"))
+        store.apply(makeEvent(.turnStarted, session: "other"))
+
+        #expect(store.key(forID: "claude-code:a:b") == SessionKey(agent: "claude-code", id: "a:b"))
+        store.apply(makeEvent(.sessionEnded, session: "a:b"))
+        #expect(store.key(forID: "claude-code:a:b") == nil)
+    }
+
     @Test("session.ended removes the session; an end for an unknown session adds nothing")
     func sessionEndedRemoves() {
         let store = makeStore()

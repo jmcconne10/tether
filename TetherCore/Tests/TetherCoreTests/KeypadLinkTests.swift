@@ -71,6 +71,7 @@ extension FakeBoard {
     private static let helloText = "{\"v\":1,\"type\":\"hello\"}\n"
     private let devices = Shared<[KeypadDevice]>([])
     private let statuses = Shared<[KeypadStatus]>([])
+    private let opened = Shared<[String]>([])
 
     /// A value the link's thread and the test share.
     final class Shared<Value: Sendable>: Sendable {
@@ -88,7 +89,8 @@ extension FakeBoard {
         timings.retryEvery = .milliseconds(20)
         timings.writeTimeout = .milliseconds(100)
         return KeypadLink(timings: timings, find: { [devices] in devices.get() },
-                          onStatus: { [statuses] status in statuses.set { $0.append(status) } })
+                          onStatus: { [statuses] status in statuses.set { $0.append(status) } },
+                          onOpen: { [opened] id in opened.set { $0.append(id) } })
     }
 
     private func list(_ name: String) -> KeypadList { KeypadList(keys: [makeRow("a", name: name)], more: 0) }
@@ -108,6 +110,19 @@ extension FakeBoard {
         #expect(statuses.get().last == .connected)
         link.show(list("second-project"))
         #expect(await eventually { board.heard.contains("second-project") })
+    }
+
+    @Test("Each tap on a key is passed on, in order")
+    func taps() async throws {
+        let board = try FakeBoard()
+        devices.set { $0 = [KeypadDevice(path: board.path, id: 1)] }
+        let link = makeLink()
+        link.start()
+        defer { link.stop() }
+        await board.answerHello()
+        #expect(await eventually { statuses.get().last == .connected })
+        board.say("{\"v\":1,\"type\":\"open\",\"id\":\"claude-code:a\"}\n{\"v\":1,\"type\":\"open\",\"id\":\"claude-code:b\"}\n")
+        #expect(await eventually { opened.get() == ["claude-code:a", "claude-code:b"] })
     }
 
     @Test("After an unplug it says so, and finds the board again by itself")

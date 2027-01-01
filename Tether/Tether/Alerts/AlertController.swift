@@ -40,7 +40,7 @@ final class AlertController {
     func start() {
         banners.onClick = { [weak self] id in
             // Not from `shown`: the session may have moved on since the notification appeared, and a click still means "go".
-            guard let self, let key = store.sessions.keys.first(where: { $0.description == id }) else { return }
+            guard let self, let key = store.key(forID: id) else { return }
             jumper.jump(to: key)
         }
         banners.start()
