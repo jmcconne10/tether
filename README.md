@@ -151,6 +151,8 @@ Click a session in the notch, the menu or its notification:
 
 ## Desk keypad
 
+*Coming in the next release.*
+
 If you've built the [desk keypad](https://github.com/jmcconne10/tether-keypad), a small USB touchscreen with nine keys, turn
 on **Show on Desk Keypad** in the menu. Each session gets a key, in the notch's colors, and keeps it until the session ends.
 With more than nine sessions, the keypad shows how many didn't fit. Tapping a key doesn't open the session yet.
