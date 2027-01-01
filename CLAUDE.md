@@ -16,8 +16,9 @@ as equally important as Claude Code, not as an afterthought.
   without approval. Status: **M1–M10 are done** (M10 shipped Tether 0.1.1: signed, notarized, Sparkle updates, Homebrew tap).
   **M11 (phone alerts through ntfy) is parked** (2026-12-31): development is paused while the owner waits for user
   feedback, so don't resume M11 or start another milestone without the owner asking. Its plan's "Parked" section says
-  why and how to resume. **M12 (desk keypad, optional USB setting) is done**
-  and not released yet ([plan](.claude/plans/2026-12-31-m12-desk-keypad.md)). Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
+  why and how to resume. **M12 (desk keypad, optional USB setting) and
+  M13 (tap a key to open its session) are done** and not released yet ([M12 plan](.claude/plans/2026-12-31-m12-desk-keypad.md),
+  [M13 plan](.claude/plans/2026-12-31-m13-keypad-tap-to-open.md)). Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
   in `.claude/plans/2026-12-20-m10-ship-it.md`, and add it to the table before starting.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
@@ -211,6 +212,8 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 - Messages and rules: `docs/protocol.md` §5. The firmware is in `~/Code/tether-keypad`, and its `tools/fake_tether.py` stands in for Tether.
 - `KeypadController` (app) has the setting and watches `SessionStore`. `KeypadLink` (TetherCore) does all the USB work on its
   own thread, so a missing or stuck board can't slow anything down. Off, Tether doesn't even look for a device.
+- A tapped key runs the same `JumpController.jump(to:)` as a click in the notch, and counts as the user's click. Taps that
+  arrive before `hello` are dropped.
 - Open only USB ID 303A:1001, and send no session data before `hello`: other Espressif boards share that ID. Never change
   DTR or RTS: turning them off restarts the board.
 - The link is tested against a pseudo-terminal. Those ignore `TIOCEXCL`, so check exclusive access on the real board.

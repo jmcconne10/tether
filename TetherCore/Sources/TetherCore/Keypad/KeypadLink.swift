@@ -35,17 +35,20 @@ public final class KeypadLink: Sendable {
     private let timings: KeypadTimings
     private let find: @Sendable () -> [KeypadDevice]
     private let onStatus: @Sendable (KeypadStatus) -> Void
+    private let onOpen: @Sendable (String) -> Void
     /// A byte written here wakes the thread: the list changed, or it's time to stop.
     private let wakeReader: Int32
     private let wakeWriter: Int32
     private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "keypad")
 
-    /// `find` and `onStatus` are called on the link's thread.
+    /// `onOpen` gets the id of the row whose key was tapped. All three closures are called on the link's thread.
     public init(timings: KeypadTimings = KeypadTimings(), find: @escaping @Sendable () -> [KeypadDevice],
-                onStatus: @escaping @Sendable (KeypadStatus) -> Void) {
+                onStatus: @escaping @Sendable (KeypadStatus) -> Void,
+                onOpen: @escaping @Sendable (String) -> Void) {
         self.timings = timings
         self.find = find
         self.onStatus = onStatus
+        self.onOpen = onOpen
         var ends: [Int32] = [-1, -1]
         _ = pipe(&ends)
         for end in ends {
@@ -133,8 +136,12 @@ public final class KeypadLink: Sendable {
                 case nil: break
                 }
                 if wait(for: port, until: conversation.nextDeadline) {
-                    // `open` is ignored until taps are supported.
-                    if conversation.receive(try port.read()).contains(.hello) { report(.connected) }
+                    for message in conversation.receive(try port.read()) {
+                        switch message {
+                        case .hello: report(.connected)
+                        case .open(let id): onOpen(id)
+                        }
+                    }
                 }
             }
         } catch {

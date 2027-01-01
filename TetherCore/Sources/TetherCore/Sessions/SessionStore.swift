@@ -114,6 +114,11 @@ public final class SessionStore {
         sessions[key] = change(session)
     }
 
+    /// The live session whose key is written this way, as notifications and the keypad send it back. nil once it has ended.
+    public func key(forID id: String) -> SessionKey? {
+        sessions.keys.first { $0.description == id }
+    }
+
     /// Marks a row as seen: the session and, for a root, its subagents (their rows are folded into it).
     public func markSeen(_ key: SessionKey) {
         let date = now()

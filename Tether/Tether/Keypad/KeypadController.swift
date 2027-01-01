@@ -1,9 +1,10 @@
 import Foundation
 import Observation
+import os
 import TetherCore
 
 /// The "Show on Desk Keypad" setting (off by default), and the link that keeps the keypad up to date while it's on.
-/// Off, Tether neither opens a USB device nor looks for one.
+/// A tapped key opens its session. Off, Tether neither opens a USB device nor looks for one.
 @MainActor
 @Observable
 final class KeypadController {
@@ -11,15 +12,18 @@ final class KeypadController {
     private(set) var status = KeypadStatus.notFound
 
     @ObservationIgnored private let store: SessionStore
+    @ObservationIgnored private let jumper: JumpController
     @ObservationIgnored private var link: KeypadLink?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
-    /// Tells a status from the current link apart from a late one from a link that was just stopped.
+    /// Tells a status or tap from the current link apart from a late one from a link that was just stopped.
     @ObservationIgnored private var generation = 0
 
     private static let key = "showOnKeypad"
+    private static let log = Logger(subsystem: "io.github.jmcconne10.tether", category: "keypad")
 
-    init(store: SessionStore) {
+    init(store: SessionStore, jumper: JumpController) {
         self.store = store
+        self.jumper = jumper
         UserDefaults.standard.register(defaults: [Self.key: false])
         isEnabled = UserDefaults.standard.bool(forKey: Self.key)
     }
@@ -46,6 +50,13 @@ final class KeypadController {
                     self.status = status
                 }
             }
+        }, onOpen: { [weak self] id in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.generation == generation else { return }
+                    self.open(id)
+                }
+            }
         })
         self.link = link
         watchTask = Task { [store] in
@@ -56,6 +67,16 @@ final class KeypadController {
             }
         }
         link.start()
+    }
+
+    /// A tap is the user's own click, so it does exactly what clicking the row in the notch does.
+    private func open(_ id: String) {
+        guard let key = store.key(forID: id) else {
+            Self.log.debug("tap ignored: the session has ended")
+            return
+        }
+        Self.log.debug("tap: opening the session")
+        jumper.jump(to: key)
     }
 
     private func disconnect() {

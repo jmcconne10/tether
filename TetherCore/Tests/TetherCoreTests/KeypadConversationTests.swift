@@ -60,6 +60,14 @@ import Testing
         #expect(talk.hasAnswered)
     }
 
+    @Test("A tap from before hello is dropped, even when both arrive in one read; a tap after it counts")
+    func earlyTap() {
+        let tap = Data("{\"type\":\"open\",\"id\":\"x\"}\n".utf8)
+        var talk = KeypadConversation(at: start)
+        #expect(talk.receive(tap) == [])
+        #expect(talk.receive(tap + hello + tap) == [.hello, .open(id: "x")])
+    }
+
     @Test("A device that never ends its line is dropped up to the next newline, not collected forever")
     func endlessLine() {
         var talk = KeypadConversation(at: start)

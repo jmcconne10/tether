@@ -48,12 +48,14 @@ struct KeypadConversation {
                 if line.count <= Self.maxLineBytes { line.append(byte) }
                 continue
             }
-            if line.count <= Self.maxLineBytes, let message = KeypadMessage(line: line) { messages.append(message) }
-            line.removeAll()
-        }
-        if messages.contains(.hello) {
-            hasAnswered = true
-            sent = nil  // it may have just restarted with empty keys
+            defer { line.removeAll() }
+            guard line.count <= Self.maxLineBytes, let message = KeypadMessage(line: line) else { continue }
+            if message == .hello {
+                hasAnswered = true
+                sent = nil  // it may have just restarted with empty keys
+            }
+            // A tap from before hello is left over from an earlier connection, or comes from a device that isn't the keypad.
+            if hasAnswered { messages.append(message) }
         }
         return messages
     }
