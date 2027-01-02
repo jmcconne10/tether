@@ -18,7 +18,9 @@ as equally important as Claude Code, not as an afterthought.
   feedback, so don't resume M11 or start another milestone without the owner asking. Its plan's "Parked" section says
   why and how to resume. **M12 (desk keypad, optional USB setting) and
   M13 (tap a key to open its session) are done** and not released yet ([M12 plan](.claude/plans/2026-12-31-m12-desk-keypad.md),
-  [M13 plan](.claude/plans/2026-12-31-m13-keypad-tap-to-open.md)). Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
+  [M13 plan](.claude/plans/2026-12-31-m13-keypad-tap-to-open.md)). **M14 (the keypad over Wi-Fi) is in progress**: built and
+  checked by hand, waiting only for its tests to pass on GitHub ([plan](.claude/plans/2027-01-01-m14-keypad-wifi.md)). Next are
+  **M15 (iPhone app) and M16 (approve from the iPhone)**, which the owner asked for on 2027-01-01. Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
   in `.claude/plans/2026-12-20-m10-ship-it.md`, and add it to the table before starting.
 - Prove each capability end to end, as small as possible, before building on it.
 - Save plans to `.claude/plans/YYYY-MM-DD-short-slug.md`.
@@ -218,6 +220,14 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
   DTR or RTS: turning them off restarts the board.
 - The link is tested against a pseudo-terminal. Those ignore `TIOCEXCL`, so check exclusive access on the real board.
 - Turn the setting off before uploading firmware or running the fake script: Tether holds the port.
+- **Wi-Fi (M14, a second setting, off by default):** `KeypadWifiLink` (TetherCore) listens, and the keypad connects to it. Both links
+  run at once and the keypad picks. Off, Tether opens no port and announces nothing. Setup goes over USB only, in the
+  "Desk Keypad Wi-Fi" window.
+- Keep TLS session reuse off: a reused session skips the key check, so a forgotten keypad could get back in.
+- The shared key is in `keypad-key` in the support folder, not the Keychain: development and released copies can't read each
+  other's Keychain items without a password prompt.
+- macOS says nothing when Local Network access is refused: the listener is ready but never announced. Turning the access off doesn't
+  affect a running copy. Programs run from a terminal are exempt, so test this in the app.
 
 ## Conventions
 
@@ -234,8 +244,9 @@ Rules for every installer (Claude `settings.json`, Antigravity `hooks.json`, and
 - **Dependencies:** none, apart from Sparkle 2 (auto-updates, added in M10). Use
   BSD sockets (chosen in M1: the peer-UID check needs the raw socket) and Foundation JSON. Ask before
   adding any package.
-- **Privacy:** no analytics or telemetry, and no network calls except Sparkle update checks. The keypad gets only the fields in
-  `docs/protocol.md` §5. Never log
+- **Privacy:** no analytics or telemetry, and no network use except Sparkle update checks and, if the user turns it on, the keypad's
+  Wi-Fi on the local network. The keypad gets only the fields in `docs/protocol.md` §5, plus the Wi-Fi name, password and key during
+  setup over USB. Never save or log that password, and never log the key. Never log
   prompts, tool inputs or file contents above debug level, and use `os.Logger` with `privacy: .private` for them.
 - **Concurrency:** UI state lives on `@MainActor`. Socket I/O and process inspection happen off the main
   thread. Never block the main thread on a subprocess. Both the app and `TetherCore` use `nonisolated` as the

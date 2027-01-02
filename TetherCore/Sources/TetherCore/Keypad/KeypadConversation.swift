@@ -10,6 +10,12 @@ public struct KeypadTimings: Sendable {
     public var resendEvery: Duration = .seconds(5)
     /// How long to wait before looking for the board again.
     public var retryEvery: Duration = .seconds(3)
+    /// How long the board gets to say whether it saved its Wi-Fi details.
+    public var setupAnswerWithin: Duration = .seconds(5)
+    /// Wi-Fi: how long a new connection gets to prove that it has the key.
+    public var keyCheckWithin: Duration = .seconds(5)
+    /// Wi-Fi: how long macOS gets to announce the service. It took 4.5 s at most when allowed, and says nothing when it isn't.
+    public var announceWithin: Duration = .seconds(10)
     /// How long the board may leave a message unread.
     public var writeTimeout: Duration = .seconds(2)
 

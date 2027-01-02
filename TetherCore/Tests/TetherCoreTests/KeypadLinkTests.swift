@@ -49,9 +49,10 @@ private final class FakeBoard: Sendable {
     }
 }
 
-/// Waits for something another thread does. A timeout makes the test fail instead of hanging.
-private func eventually(_ condition: () -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + .seconds(2)
+/// Waits for something another thread does. A timeout makes the test fail instead of hanging. It's long on GitHub, whose
+/// busy runners once took over 2 s (M13), and short here, so that a failing test doesn't take minutes.
+func eventually(_ condition: () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(ProcessInfo.processInfo.environment["CI"] == nil ? 3 : 20)
     while ContinuousClock.now < deadline {
         if condition() { return true }
         try? await Task.sleep(for: .milliseconds(5))
@@ -67,11 +68,14 @@ extension FakeBoard {
     }
 }
 
-@Suite struct KeypadLinkTests {
+/// One at a time: each has a thread with short time limits, which the others could hold up.
+@Suite(.serialized) struct KeypadLinkTests {
     private static let helloText = "{\"v\":1,\"type\":\"hello\"}\n"
     private let devices = Shared<[KeypadDevice]>([])
     private let statuses = Shared<[KeypadStatus]>([])
     private let opened = Shared<[String]>([])
+    private let setups = Shared<[KeypadSetupResult]>([])
+    private let setup = KeypadWifiSetup(ssid: "Home", password: "correct horse", key: Data(repeating: 7, count: 32))!
 
     /// A value the link's thread and the test share.
     final class Shared<Value: Sendable>: Sendable {
@@ -81,10 +85,12 @@ extension FakeBoard {
         func set(_ change: (inout Value) -> Void) { value.withLock { change(&$0) } }
     }
 
-    private func makeLink() -> KeypadLink {
+    /// `giveUpAfter` is long unless a test is about giving up: a slow machine could otherwise drop the board for good.
+    private func makeLink(giveUpAfter: Duration = .seconds(60), setupAnswerWithin: Duration = .seconds(60)) -> KeypadLink {
         var timings = KeypadTimings()
         timings.askEvery = .milliseconds(20)
-        timings.giveUpAfter = .milliseconds(200)
+        timings.giveUpAfter = giveUpAfter
+        timings.setupAnswerWithin = setupAnswerWithin
         timings.resendEvery = .milliseconds(100)
         timings.retryEvery = .milliseconds(20)
         timings.writeTimeout = .milliseconds(100)
@@ -149,7 +155,7 @@ extension FakeBoard {
     func stranger() async throws {
         let stranger = try FakeBoard(), board = try FakeBoard()
         devices.set { $0 = [KeypadDevice(path: stranger.path, id: 1)] }
-        let link = makeLink()
+        let link = makeLink(giveUpAfter: .seconds(1))
         link.start()
         defer { link.stop() }
         #expect(await eventually { statuses.get().last == .notResponding })
@@ -181,6 +187,71 @@ extension FakeBoard {
             if board.heard.hasSuffix(Self.helloText) { board.say(Self.helloText) }  // the board answers every time
             return statuses.get().last == .connected
         })
+    }
+
+    /// A link that's talking to a board, and the board.
+    private func connected(setupAnswerWithin: Duration = .seconds(60)) async throws -> (KeypadLink, FakeBoard) {
+        let board = try FakeBoard()
+        devices.set { $0 = [KeypadDevice(path: board.path, id: 1)] }
+        let link = makeLink(setupAnswerWithin: setupAnswerWithin)
+        link.start()
+        await board.answerHello()
+        #expect(await eventually { statuses.get().last == .connected })
+        return (link, board)
+    }
+
+    @Test("The board gets the Wi-Fi details once, and its answer is passed on", arguments: [
+        ("true", KeypadSetupResult.saved), ("false", .refused),
+    ])
+    func wifiSetup(ok: String, result: KeypadSetupResult) async throws {
+        let (link, board) = try await connected()
+        defer { link.stop() }
+        link.setUpWifi(setup) { [setups] result in setups.set { $0.append(result) } }
+        #expect(await eventually { board.heard.contains("correct horse") })
+        #expect(setups.get() == [])
+        board.say("{\"v\":1,\"type\":\"wifi\",\"ok\":\(ok)}\n")
+        #expect(await eventually { setups.get() == [result] })
+        link.show(list("afterwards"))
+        #expect(await eventually { board.heard.contains("afterwards") })
+        #expect(board.heard.components(separatedBy: "correct horse").count == 2)
+    }
+
+    @Test("With no board that has said hello, the Wi-Fi details aren't sent, not even to one that says hello later")
+    func wifiSetupUnconnected() async throws {
+        let board = try FakeBoard()
+        devices.set { $0 = [KeypadDevice(path: board.path, id: 1)] }
+        let link = makeLink()
+        link.show(list("demo"))
+        link.start()
+        defer { link.stop() }
+        #expect(await eventually { board.heard.contains("hello") })
+        link.setUpWifi(setup) { [setups] result in setups.set { $0.append(result) } }
+        #expect(await eventually { setups.get() == [.notConnected] })
+        board.say(Self.helloText)
+        #expect(await eventually { board.heard.contains("demo") })
+        #expect(!board.heard.contains("correct horse"))
+    }
+
+    @Test("A board that doesn't know about Wi-Fi gives no answer, and still shows the sessions")
+    func wifiSetupUnanswered() async throws {
+        let (link, board) = try await connected(setupAnswerWithin: .milliseconds(50))
+        defer { link.stop() }
+        link.setUpWifi(setup) { [setups] result in setups.set { $0.append(result) } }
+        #expect(await eventually { setups.get() == [.noAnswer] })
+        link.show(list("afterwards"))
+        #expect(await eventually { board.heard.contains("afterwards") })
+        #expect(statuses.get().last == .connected)
+    }
+
+    @Test("Unplugging the board before it answers counts as no answer")
+    func wifiSetupUnplugged() async throws {
+        let (link, board) = try await connected()
+        defer { link.stop() }
+        link.setUpWifi(setup) { [setups] result in setups.set { $0.append(result) } }
+        #expect(await eventually { board.heard.contains("correct horse") })
+        devices.set { $0 = [] }
+        board.unplug()
+        #expect(await eventually { setups.get() == [.noAnswer] })
     }
 
     @Test("Stopping closes the port, so another program can use it")

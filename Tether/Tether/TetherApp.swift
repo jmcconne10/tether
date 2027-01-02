@@ -85,7 +85,14 @@ private struct MenuContent: View {
         NotchDisplayMenu(notch: appDelegate.notch)
         Toggle("Show on Desk Keypad", isOn: Binding(get: { appDelegate.keypad.isEnabled },
                                                     set: { appDelegate.keypad.setEnabled($0) }))
-        if appDelegate.keypad.isEnabled { Text("Keypad: \(appDelegate.keypad.status.title)") }
+        if appDelegate.keypad.isEnabled {
+            Text("Keypad: \(appDelegate.keypad.statusTitle)")
+            if appDelegate.keypad.wifiIsBlocked {
+                Text("macOS may be blocking Tether's local network access")
+                Button("Open Local Network Settings…") { appDelegate.keypad.openLocalNetworkSettings() }
+            }
+            Button("Desk Keypad Wi-Fi…") { appDelegate.keypadWifiWindow.show() }
+        }
         Toggle("Guess When Antigravity Is Waiting for Approval", isOn: Binding(
             get: { store.inferApprovalWaits },
             set: { appDelegate.setInferApprovalWaits($0) }))
@@ -164,16 +171,6 @@ private struct AgentHooksSection: View {
         case .problem(let message):
             Text("\(hooks.displayName) hooks: \(message)")
             Button("Try Installing Again") { Task { await hooks.install() } }
-        }
-    }
-}
-
-extension KeypadStatus {
-    fileprivate var title: String {
-        switch self {
-        case .notFound: "not found"
-        case .notResponding: "not responding"
-        case .connected: "connected"
         }
     }
 }

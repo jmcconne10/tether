@@ -330,10 +330,11 @@ Antigravity notes, from recorded payloads:
 - **Subagents** get their own `SessionStart` and `Stop`. The parent sends `Stop` fullyIdle false while a child runs.
 
 
-## 5. Desk keypad (app ↔ USB board)
+## 5. Desk keypad (app ↔ board)
 
 An optional setting, off by default, shows the sessions on a small USB touchscreen with nine keys (M12). Its firmware is in the
-separate `tether-keypad` project, so the two sides can be updated at different times.
+separate `tether-keypad` project, so the two sides can be updated at different times. The messages are the same over USB and
+over Wi-Fi (M14), which has a setting of its own, also off by default.
 
 One JSON object per line, in UTF-8. Both sides ignore message types and fields they don't know, and lines that aren't JSON
 (the board's chip prints its own startup text). The board drops lines over 8,192 bytes.
@@ -352,6 +353,8 @@ One JSON object per line, in UTF-8. Both sides ignore message types and fields t
 {"v":1,"type":"open","id":"claude-code:abc"}
 ```
 
+The `wifi` message, sent over USB only, is under "Wi-Fi setup" below.
+
 `sessions` fields. The whole list goes every time, so a missed message fixes itself:
 
 | Field | Meaning |
@@ -365,7 +368,7 @@ One JSON object per line, in UTF-8. Both sides ignore message types and fields t
 | `guess` | `true` for an inferred approval wait (§3) |
 | `age` | Seconds in the current state, worked out when sending, so the board needs no clock |
 
-The conversation:
+The conversation over USB:
 1. The app opens only a serial port whose USB ID is 303A:1001. Other Espressif boards may share that ID, so it sends **no
    session data until `hello` comes back**.
 2. After opening, the app sends an empty line, which ends any half-sent line from before. Then it sends `hello` once a
@@ -382,4 +385,39 @@ The conversation:
 
 The app never changes the port's DTR and RTS lines: turning them off restarts the board.
 
-**Privacy:** only the fields above are sent. Never prompts, commands, agent messages or a failed turn's error text.
+### Wi-Fi setup (over USB)
+
+App → board, only after `hello` and only when the user asks for it. The board ignores it over Wi-Fi:
+
+```json
+{"v":1,"type":"wifi","ssid":"Home","password":"...","key":"<64 hex digits>"}
+```
+
+Board → app, never repeating the password or key:
+
+```json
+{"v":1,"type":"wifi","ok":true}
+```
+
+- `ssid` is 1 to 32 bytes of UTF-8, and `password` at most 64. `password` is there even for an open network, as `""`.
+- `key` is 32 random bytes that the app made. The app saves it *before* sending it, so a lost answer can't leave the two sides
+  with different keys. The board holds one key.
+- `ok` means the board saved the details, not that it joined the network.
+- An empty `ssid`, with no other fields needed, makes the board forget everything.
+- No answer within 5 s means the board's firmware has no Wi-Fi.
+
+### The conversation over Wi-Fi
+
+1. The app listens, and announces a Bonjour service of type `_tether-keypad._tcp` named `Tether`. It accepts connections from the
+   local network only.
+2. The board looks for the service once USB has been quiet for 15 s, and connects.
+3. The connection uses TLS 1.2 with `TLS_PSK_WITH_AES_128_GCM_SHA256`, the shared key, and the identity `tether-keypad`. Neither
+   side sends a message before that succeeds, so a device without the key gets nothing.
+   The app turns TLS session reuse off: a reused session skips the key check.
+4. From there it's the USB conversation from `hello` on: `sessions` on a change and at least every 5 s, and `open` for a tap.
+   An `open` before `hello` is dropped here too.
+5. The newest connection that passes the key check replaces the one before it, because a board that lost power doesn't say goodbye.
+6. While the app talks over USB, the board closes Wi-Fi and ignores it. It sends each tap over the one it's using.
+
+**Privacy:** only the fields above are sent. The Wi-Fi name, password and key go to the board during setup only, over USB, and the
+board stores them unencrypted. The app never saves the password. Never prompts, commands, agent messages or a failed turn's error text.

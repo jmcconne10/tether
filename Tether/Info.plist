@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Merged with the Info.plist Xcode generates (GENERATE_INFOPLIST_FILE). Only Sparkle's keys live here: build settings
-     can't express them. Kept outside the Tether/ source folder so Xcode doesn't also copy it as a resource.
-     Why each key: docs/adr/0007-update-feed-and-signing-keys.md. -->
+<!-- Merged with the Info.plist Xcode generates (GENERATE_INFOPLIST_FILE). Only keys that build settings can't express
+     live here: Sparkle's, and the keypad's Wi-Fi service (M14). Kept outside the Tether/ source folder so Xcode doesn't
+     also copy it as a resource. Why Sparkle's keys: docs/adr/0007-update-feed-and-signing-keys.md. -->
 <plist version="1.0">
 <dict>
 	<key>SUFeedURL</key>
@@ -15,5 +15,11 @@
 	<true/>
 	<key>SURequireFeedBundleIdentifier</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Tether shows your sessions on your desk keypad over Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_tether-keypad._tcp</string>
+	</array>
 </dict>
 </plist>

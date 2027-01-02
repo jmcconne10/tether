@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var mustMove = false
     private(set) lazy var alerts = AlertController(store: store, jumper: jumper)
     private(set) lazy var keypad = KeypadController(store: store, jumper: jumper)
+    private(set) lazy var keypadWifiWindow = KeypadWifiWindowController(keypad: keypad)
     private var listener: SocketListener?
     private var sweepTask: Task<Void, Never>?
     /// Sleeps until the next possible "probably waiting for approval" guess (ADR 0003), rescheduled after each event.
