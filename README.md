@@ -161,14 +161,27 @@ session, just like clicking it in the notch.
 It's off by default, and while it's off Tether doesn't look for or open any USB device. While it's on, Tether keeps the
 keypad's port to itself, so turn it off before uploading new firmware.
 
+**Over Wi-Fi:** the keypad can also run from any charger, with no cable to your Mac. Plug it into the Mac once, choose
+**Desk Keypad Wi-Fi…** in the menu, and enter your network name and password. Then move it to a charger.
+
+- It needs a 2.4 GHz network, the same one your Mac is on, and keypad firmware with Wi-Fi support.
+- macOS asks whether Tether may find devices on your local network. If you refuse, the keypad can't find your Mac. You can change
+  that in System Settings, under Privacy & Security > Local Network. If the keypad isn't back within a minute, restart Tether.
+- Plugged into the Mac, the keypad uses USB. About 20 seconds after you unplug it, it's back on Wi-Fi.
+- If you lose the keypad, click **Forget Keypad**. It then gets nothing more from your Mac.
+
 ## Privacy
 
-Tether collects no analytics. Its only network calls are update checks to GitHub, which send no data about you
+Tether collects no analytics. Its only calls to the internet are update checks to GitHub, which send no data about you
 beyond what any download does. Hook payloads, which include your prompts, are
 never logged above debug level.
 
 With **Show on Desk Keypad** on, the keypad gets each session's project name, agent, state, age and ID over USB. It never gets
 prompts, commands or agent messages.
+
+Keypad Wi-Fi is a separate setting, also off by default. While it's on, Tether listens on your local network and announces itself
+there as "Tether". Only a keypad you set up can connect, and the connection is encrypted. Tether doesn't save your Wi-Fi
+password. The keypad does, unencrypted, so someone holding it could read it.
 
 ## Contributing
 

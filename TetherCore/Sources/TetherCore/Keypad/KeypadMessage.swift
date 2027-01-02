@@ -72,17 +72,21 @@ public enum KeypadMessage: Sendable, Equatable {
     case hello
     /// A key was tapped.
     case open(id: String)
+    /// The answer to Wi-Fi details.
+    case wifi(saved: Bool)
 
     /// nil for anything else: unknown types, and the chip's own startup text.
     public init?(line: Data) {
         struct Message: Decodable {
             var type: String
             var id: String?
+            var ok: Bool?
         }
         guard let message = try? JSONDecoder().decode(Message.self, from: line) else { return nil }
-        switch (message.type, message.id) {
-        case ("hello", _): self = .hello
-        case ("open", let id?): self = .open(id: id)
+        switch (message.type, message.id, message.ok) {
+        case ("hello", _, _): self = .hello
+        case ("open", let id?, _): self = .open(id: id)
+        case ("wifi", _, let ok?): self = .wifi(saved: ok)
         default: return nil
         }
     }

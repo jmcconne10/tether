@@ -22,13 +22,33 @@ public enum KeypadStatus: Sendable, Equatable {
     case connected
 }
 
+/// What became of Wi-Fi details sent to the board.
+public enum KeypadSetupResult: Sendable, Equatable {
+    /// The board saved them. That doesn't mean it joined the network.
+    case saved
+    case refused
+    /// The board's firmware is too old to know Wi-Fi, or it was unplugged meanwhile.
+    case noAnswer
+    /// Nothing was sent.
+    case notConnected
+}
+
 /// Keeps the keypad up to date from a thread of its own, so a missing or stuck board can't slow anything else down.
 /// Use it once: after `stop`, make a new one.
 public final class KeypadLink: Sendable {
+    private struct Setup {
+        var details: KeypadWifiSetup
+        var onResult: @Sendable (KeypadSetupResult) -> Void
+    }
+
     private struct State {
         var list = KeypadList(keys: [], more: 0)
         var isStopped = false
         var status: KeypadStatus?
+        /// The board on the open port has said hello.
+        var isConnected = false
+        /// Wi-Fi details the thread hasn't sent yet. Only ever set while connected.
+        var setup: Setup?
     }
 
     private let state = Mutex(State())
@@ -68,6 +88,16 @@ public final class KeypadLink: Sendable {
     public func show(_ list: KeypadList) {
         state.withLock { $0.list = list }
         wake()
+    }
+
+    /// Sends Wi-Fi details to the board. `onResult` is called once, on the link's thread or this one.
+    public func setUpWifi(_ setup: KeypadWifiSetup, onResult: @escaping @Sendable (KeypadSetupResult) -> Void) {
+        let isAccepted = state.withLock { state in
+            guard state.isConnected, !state.isStopped, state.setup == nil else { return false }
+            state.setup = Setup(details: setup, onResult: onResult)
+            return true
+        }
+        if isAccepted { wake() } else { onResult(.notConnected) }
     }
 
     public func start() {
@@ -120,6 +150,17 @@ public final class KeypadLink: Sendable {
     /// port failed before that could be known.
     private func talk(to device: KeypadDevice) -> Bool? {
         var conversation = KeypadConversation(timings: timings, at: .now)
+        /// Wi-Fi details that were sent, and when to stop waiting for the answer.
+        var sent: (setup: Setup, deadline: ContinuousClock.Instant)?
+        defer {
+            // Unsent details are dropped here, so a password never waits for whichever board comes next.
+            let unsent = state.withLock { state in
+                defer { (state.isConnected, state.setup) = (false, nil) }
+                return state.setup
+            }
+            unsent?.onResult(.notConnected)
+            sent?.setup.onResult(.noAnswer)
+        }
         do {
             let port = try SerialPort(path: device.path)
             defer { port.closePort() }
@@ -135,11 +176,27 @@ public final class KeypadLink: Sendable {
                     return false
                 case nil: break
                 }
-                if wait(for: port, until: conversation.nextDeadline) {
+                if sent == nil, let setup = state.withLock({ state in
+                    defer { state.setup = nil }
+                    return state.setup
+                }) {
+                    sent = (setup, .now + timings.setupAnswerWithin)
+                    try port.write(setup.details.line, timeout: timings.writeTimeout)
+                }
+                if let waiting = sent, .now >= waiting.deadline {
+                    sent = nil
+                    waiting.setup.onResult(.noAnswer)
+                }
+                if wait(for: port, until: min(conversation.nextDeadline, sent?.deadline ?? conversation.nextDeadline)) {
                     for message in conversation.receive(try port.read()) {
                         switch message {
-                        case .hello: report(.connected)
+                        case .hello:
+                            state.withLock { $0.isConnected = true }
+                            report(.connected)
                         case .open(let id): onOpen(id)
+                        case .wifi(let saved):
+                            sent?.setup.onResult(saved ? .saved : .refused)
+                            sent = nil
                         }
                     }
                 }
