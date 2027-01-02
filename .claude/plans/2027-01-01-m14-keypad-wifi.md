@@ -202,8 +202,8 @@ Quit the installed Tether first, because only one copy can run. The board needs 
 ## Handoff (2027-01-02)
 
 **State:** The desk keypad shows real sessions and opens them from a tap over Wi-Fi, set up once over USB in the "Desk Keypad
-Wi-Fi" window. It's off by default, and USB still works. The work is committed on `m14-keypad-wifi`, not pushed or merged. M14 stays
-*In progress* until the tests pass on GitHub.
+Wi-Fi" window. It's off by default, and USB still works. M14 is done. The branch `m14-keypad-wifi` is
+pushed, not merged.
 
 **"Done when" check:**
 
@@ -217,11 +217,11 @@ Wi-Fi" window. It's off by default, and USB still works. The work is committed o
 | 6. Without the key: no data, no taps | Met | `KeypadWifiLinkTests` |
 | 7. A missing, silent or hostile device slows nothing | Met | `KeypadWifiLinkTests` (silent, wrong key, limit of four); 0.04 s of CPU in 20 s with no keypad |
 | 8. Password never saved, password and key never logged | Met | Step 6, log and code read; key file is 0600 |
-| 9. Tests pass, on GitHub too, and the app builds | **Not verified on GitHub** | 319 pass here and the build succeeded (2027-01-02) |
+| 9. Tests pass, on GitHub too, and the app builds | Met | 319 pass here and on GitHub (run 53304886122), and both builds succeeded (2027-01-02) |
 
 **Open issues:**
-- **GitHub tests.** `main` fails there since M13 (run 53156332085), all in `KeypadLinkTests`, on timing. This branch has the fix (step 2),
-  but it has never run on GitHub.
+- **GitHub tests.** `main` fails there since M13 (run 53156332085), all in `KeypadLinkTests`, on timing. This branch has the fix (step 2).
+  It has passed there once, and the old failures came and went, so watch the next few runs.
 - The keypad's Wi-Fi firmware (`m7-wifi` in `~/Code/tether-keypad`) must be public before a Tether release mentions Wi-Fi. That repo
   has uncommitted changes. Manual #4 also answers its M7 router check, which hasn't been recorded there.
 - Not confirmed: whether macOS showed its Local Network prompt on the first launch.
@@ -233,13 +233,12 @@ Wi-Fi" window. It's off by default, and USB still works. The work is committed o
 **Useful for M15:** `docs/research.md` §8, "M15 and M16 in detail", has what was agreed. `KeypadWifiLink` allows one keypad, one key and one
 fixed identity, and its encryption has no forward secrecy, so don't reuse those parts for the phone.
 
-**Next:** push the branch and check the "Test" run. If it passes, mark M14 Done in the §8 table and in `CLAUDE.md`'s status line, and merge.
-Then `/milestone-start` picks up M15.
+**Next:** merge the branch. Then `/milestone-start` picks up M15.
 
-**Starter prompt** (fallback):
+**Starter prompt for M15** (fallback):
 
 ```
-Finish milestone M14 on the existing branch m14-keypad-wifi. Read CLAUDE.md, the M14 row in docs/research.md §8, and the Handoff in
-.claude/plans/2027-01-01-m14-keypad-wifi.md. All that's left is the tests passing on GitHub: check the latest "Test" run for the branch,
-and ask me before pushing. If it passes, mark M14 Done. Don't start M15 without my approval; it needs a plan first and a new branch.
+Start milestone M15 (iPhone app) from docs/research.md §8. Read CLAUDE.md, the M15 row and "M15 and M16 in detail" in §8,
+docs/protocol.md §5, and the Handoff in .claude/plans/2027-01-01-m14-keypad-wifi.md first. Plan before writing any code: save the plan to
+.claude/plans/ and wait for my approval. Work on a new branch off main (merge m14-keypad-wifi first if it isn't merged yet).
 ```

@@ -18,8 +18,8 @@ as equally important as Claude Code, not as an afterthought.
   feedback, so don't resume M11 or start another milestone without the owner asking. Its plan's "Parked" section says
   why and how to resume. **M12 (desk keypad, optional USB setting) and
   M13 (tap a key to open its session) are done** and not released yet ([M12 plan](.claude/plans/2026-12-31-m12-desk-keypad.md),
-  [M13 plan](.claude/plans/2026-12-31-m13-keypad-tap-to-open.md)). **M14 (the keypad over Wi-Fi) is in progress**: built and
-  checked by hand, waiting only for its tests to pass on GitHub ([plan](.claude/plans/2027-01-01-m14-keypad-wifi.md)). Next are
+  [M13 plan](.claude/plans/2026-12-31-m13-keypad-tap-to-open.md)). **M14 (the keypad over Wi-Fi) is done** and not
+  released yet ([plan](.claude/plans/2027-01-01-m14-keypad-wifi.md)). Next are
   **M15 (iPhone app) and M16 (approve from the iPhone)**, which the owner asked for on 2027-01-01. Otherwise pick from the "Later" row of the `docs/research.md` §8 table and the M10 handoff
   in `.claude/plans/2026-12-20-m10-ship-it.md`, and add it to the table before starting.
 - Prove each capability end to end, as small as possible, before building on it.
